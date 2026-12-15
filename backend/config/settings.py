@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "recommendations",
     "analytics",
     "trips",
+    "deep",
+    "ai",
 ]
 
 MIDDLEWARE = [
@@ -109,6 +111,10 @@ X_FRAME_OPTIONS = "DENY"
 # --- External services ---
 MAPBOX_ACCESS_TOKEN = os.getenv("MAPBOX_ACCESS_TOKEN", "").strip()
 MAPBOX_API_BASE = os.getenv("MAPBOX_API_BASE", "https://api.mapbox.com")
+# Claude (Anthropic) — optional. Without a key the AI agent pages show a "connect" state; nothing is simulated.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+ANTHROPIC_AUTH_TOKEN = os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip()
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5").strip()
 OPEN_METEO_BASE_URL = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
 OPEN_METEO_API_KEY = os.getenv("OPEN_METEO_API_KEY", "").strip()  # commercial plan only; optional
 HTTP_CONNECT_TIMEOUT = float(os.getenv("HTTP_CONNECT_TIMEOUT", "5"))

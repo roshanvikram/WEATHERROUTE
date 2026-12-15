@@ -1,12 +1,14 @@
 import {
-  BarChart3, BellRing, Calculator, CalendarClock, CloudSun, Columns3, Database, FileDown, History, LayoutDashboard, Map,
-  MapPin, Route, Scale, ShieldCheck, Sparkles, Table2, type LucideIcon,
+  Activity, BarChart3, BellRing, BrainCircuit, Calculator, CalendarClock, CalendarSearch, CloudHail, CloudSun, Columns3, FileDown, Gauge,
+  History, Layers, LayoutDashboard, Map, MapPin, Microscope, Route, Scale, ScanSearch, ShieldAlert, ShieldCheck, Table2, Wind,
+  type LucideIcon,
 } from 'lucide-react'
+import { AGENT_META, AGENT_ORDER } from '../pages/ai/agents'
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; trip?: boolean; hint: string }
 export interface NavGroup { title: string; items: NavItem[] }
 
-/** The 16 product features (plus Settings), grouped. `trip` items open on the last analysed trip. */
+/** Every product feature (plus Settings), grouped. `trip` items open on the last analysed trip. */
 export const NAV_GROUPS: NavGroup[] = [
   { title: 'Plan', items: [
     { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true, hint: 'Recent analyses at a glance' },
@@ -28,10 +30,24 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { title: 'Insights', items: [
     { to: '/app/analytics', label: 'Analytics', icon: BarChart3, hint: 'Usage across analyses' },
-    { to: '/app/insights', label: 'Historical Insights', icon: Sparkles, hint: 'Bundled dataset findings' },
-    { to: '/app/data-quality', label: 'Data Quality', icon: Database, hint: 'Dataset audit' },
     { to: '/app/history', label: 'Trip History', icon: History, hint: 'Saved analyses' },
     { to: '/app/reports', label: 'Reports & Export', icon: FileDown, trip: true, hint: 'Print, CSV, JSON' },
   ] },
+  { title: 'Deep Learning', items: [
+    { to: '/app/dl/nowcast', label: 'Neural Wind Nowcast', icon: Wind, hint: 'Ensemble 1–12 h wind forecast' },
+    { to: '/app/dl/gust', label: 'Gust Estimator', icon: Activity, hint: 'Neural vs forecast gusts' },
+    { to: '/app/dl/outlook', label: 'Neural Risk Outlook', icon: Gauge, hint: 'Level probabilities, +6 h' },
+    { to: '/app/dl/hazard', label: 'Hazard Probability', icon: ShieldAlert, hint: 'MODERATE+ within 12 h' },
+    { to: '/app/dl/anomaly', label: 'Anomaly Detector', icon: ScanSearch, hint: 'Autoencoder flags unusual hours' },
+    { to: '/app/dl/regimes', label: 'Weather Regimes', icon: Layers, hint: 'Latent space + clustering' },
+    { to: '/app/dl/precip', label: 'Precip-Type Classifier', icon: CloudHail, hint: 'Rain vs snow vs none' },
+    { to: '/app/dl/explain', label: 'Explainable AI', icon: Microscope, hint: 'Saliency of the hazard net' },
+    { to: '/app/dl/analogs', label: 'Analog Days', icon: CalendarSearch, hint: 'Similar past days' },
+    { to: '/app/dl/lab', label: 'Model Lab', icon: BrainCircuit, hint: 'Architectures, curves, skill' },
+  ] },
+  { title: 'AI Agents', items: AGENT_ORDER.map((k) => ({
+    to: `/app/ai/${k}`, label: AGENT_META[k].label, icon: AGENT_META[k].icon, hint: AGENT_META[k].hint,
+    trip: ['briefing', 'hazard_explainer', 'what_if', 'driver_alert', 'decision_memo', 'live_recheck'].includes(k),
+  })) },
 ]
 export const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items)

@@ -1,4 +1,4 @@
-import { AlertCircle, Database, FlaskConical, Inbox, RefreshCw, Satellite } from 'lucide-react'
+import { AlertCircle, FlaskConical, Inbox, RefreshCw, Satellite } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { riskStyle, STATUS } from '../../lib/risk'
 import type { RiskLabel, RouteStatus } from '../../lib/types'
@@ -113,13 +113,5 @@ export function PageHeader({ title, subtitle, actions, eyebrow }: { title: strin
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
-  )
-}
-
-export function DatasetBadge() {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-100 px-2.5 py-1 text-xs font-semibold text-navy-700">
-      <Database size={13} aria-hidden /> Historical dataset
-    </span>
   )
 }

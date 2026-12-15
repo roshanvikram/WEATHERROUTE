@@ -1,4 +1,4 @@
-import type { AnalyticsSummary, AppConfig, DatasetInsights, LoadSensitivity, Paginated, Place, PointForecast, Trip, TripListItem } from './types'
+import type { AgentEvent, AiStatus, AnalyticsSummary, AppConfig, DlLab, LoadSensitivity, Paginated, Place, PointForecast, Trip, TripListItem } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const TIMEOUT_MS = 90_000
@@ -48,7 +48,51 @@ export interface AnalyzePayload {
   origin: Place; destination: Place; departure_at: string; load_lbs: number; interval_miles: number
 }
 
+/** Run a Claude agent; the server answers with Server-Sent Events (one JSON event per `data:` line). */
+async function runAgent(key: string, body: Record<string, unknown>, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}/api/ai/agents/${key}/run/`, {
+      method: 'POST', body: JSON.stringify(body), signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    })
+  } catch (e) {
+    if (signal?.aborted) return
+    throw new ApiError('Cannot reach the WeatherRoute server. Check your connection and try again.', 'network', 0)
+  }
+  if (!res.ok || !res.body) {
+    let err: { code?: string; message?: string } | undefined
+    try { err = (await res.json()).error } catch { /* non-JSON */ }
+    throw new ApiError(err?.message ?? `Request failed (${res.status}).`, err?.code ?? 'http_error', res.status)
+  }
+  const reader = res.body.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      let i
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i).trim()
+        buf = buf.slice(i + 2)
+        if (chunk.startsWith('data:')) {
+          try { onEvent(JSON.parse(chunk.slice(5).trim()) as AgentEvent) } catch { /* ignore a malformed line */ }
+        }
+      }
+    }
+  } catch (e) {
+    if (signal?.aborted) return
+    throw new ApiError('The connection to the agent was interrupted.', 'stream_interrupted', 0)
+  }
+}
+
 export const api = {
+  dlLab: (lat: number, lon: number, load: number, refresh = false, signal?: AbortSignal) =>
+    request<DlLab>(`/api/dl/lab/?lat=${lat}&lon=${lon}&load_lbs=${load}${refresh ? '&refresh=true' : ''}`, { signal }, 120_000),
+  aiStatus: () => request<AiStatus>('/api/ai/status/'),
+  runAgent,
   config: () => request<AppConfig>('/api/config/'),
   geocode: (q: string, signal?: AbortSignal) =>
     request<{ source: string; is_demo: boolean; results: Place[] }>(`/api/geocode/?q=${encodeURIComponent(q)}`, { signal }),
@@ -63,7 +107,6 @@ export const api = {
   loadSensitivity: (id: string, loads?: number[]) =>
     request<LoadSensitivity>(`/api/trips/${id}/load-sensitivity/${loads ? `?loads=${loads.join(',')}` : ''}`),
   analytics: () => request<AnalyticsSummary>('/api/analytics/summary/'),
-  dataset: () => request<DatasetInsights>('/api/analytics/dataset/'),
   evaluateRisk: (body: { wind_mph: number | null; rain_in_hr: number | null; snow_in_hr: number | null; load_lbs: number }) =>
     request<{ overall: string | null; explanation: string; advice: string; wind: string | null; rain: string | null
       snow: string | null; load: string | null }>('/api/risk/evaluate/', { method: 'POST', body: JSON.stringify(body) }),

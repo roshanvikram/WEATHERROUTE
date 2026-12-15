@@ -176,3 +176,19 @@ def analyze_trip(req: TripRequest, *, provider=None, weather_client: OpenMeteoCl
 
 def _r(v, digits=2):
     return None if v is None else round(v, digits)
+
+
+def load_sensitivity_rows(trip: Trip, loads: list[int]) -> list[dict]:
+    """Re-rate every stored checkpoint of each route at other truck loads (weather unchanged)."""
+    routes = []
+    for route in trip.routes.all():
+        cps = list(route.checkpoints.all())
+        rows = []
+        for load in loads:
+            segs = [Segment(c.segment_miles, assess(c.wind_mph, c.rain_in_hr, c.snow_in_hr, load).overall) for c in cps]
+            p = RouteRiskProfile(str(route.index), route.name, route.duration_seconds, route.distance_miles, segs).compute()
+            rows.append({"load_lbs": load, "status": p.status, "max_risk": int(p.max_risk) if p.max_risk else None,
+                         "no_travel_miles": p.miles["NO TRAVEL"], "severe_miles": p.miles["SEVERE"],
+                         "high_miles": p.miles["HIGH"], "average_risk": p.average_risk})
+        routes.append({"route_id": route.id, "index": route.index, "name": route.name, "rows": rows})
+    return routes

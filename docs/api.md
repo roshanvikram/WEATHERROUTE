@@ -80,3 +80,24 @@ and `checkpoints[]` (`distance_miles`, `eta`, `forecast_time`, wind/gust mph, ra
 |---|---|---|
 | GET | `/api/analytics/summary/` | Totals, outcomes, miles per risk band, checkpoint levels, recent trips |
 | GET | `/api/analytics/dataset/` | Historical dataset insights, model evaluation, quality summary (404 until `build_dataset_reports` has run) |
+
+## Deep learning
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/dl/lab/?lat=&lon=&load_lbs=&refresh=` | Train the ten DL features on live Open-Meteo data (past 92 days + 16-day forecast) for one point. Cached per point, load and hour; `refresh=true` retrains. 503 if Open-Meteo is unavailable. |
+
+Response: `wind_nowcast`, `gust`, `risk_outlook`, `hazard`, `saliency`, `anomaly`, `regimes`, `analogs`,
+`precip_type`, and `models[]` (architecture, parameters, train/validation sizes, loss curves, metrics).
+Features with nothing to learn return `status: "single_class"` and a note.
+
+## AI agents
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/ai/status/` | `configured` (whether a Claude key is set), `model`, and the ten agents (`key`, `title`, `scope`, `tools`) |
+| POST | `/api/ai/agents/<key>/run/` | Run an agent. Body: `messages[]` (`role`, `content`) or `message`; `trip_id` for trip agents; `latitude`, `longitude`, `load_lbs` for the DL analyst. Returns `text/event-stream`. |
+
+Stream events (one JSON object per `data:` line): `text {text}`, `thinking`, `tool_call {id, name, input}`,
+`tool_result {id, name, ok, summary, trip_id}`, `error {code, message}`, `done {model, usage}`.
+Without a key the endpoint answers `503 ai_not_configured`.

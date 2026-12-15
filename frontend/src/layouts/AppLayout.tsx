@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronsLeft, ChevronsRight, Menu, Plus, Search, Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, Plus, Search, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import WeatherField from '../components/backdrop/WeatherField'
@@ -16,7 +16,13 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
   const { lastTripId } = useApp()
   const loc = useLocation()
   const [q, setQ] = useState('')
+  const [shut, setShut] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('weatherroute.navgroups') ?? '[]') } catch { return [] } })
+  const toggleGroup = (t: string) => setShut((s) => { const n = s.includes(t) ? s.filter((x) => x !== t) : [...s, t]; localStorage.setItem('weatherroute.navgroups', JSON.stringify(n)); return n })
   const needle = q.trim().toLowerCase()
+  useEffect(() => {
+    const t = setTimeout(() => document.querySelector('aside nav [aria-current="page"]')?.scrollIntoView({ block: 'center' }), 60)
+    return () => clearTimeout(t)
+  }, [loc.pathname])
   const groups = [...NAV_GROUPS, { title: 'Account', items: [{ to: '/app/settings', label: 'Settings', icon: Settings, hint: 'Defaults and data sources' }] }]
     .map((g) => ({ ...g, items: g.items.filter((i) => !needle || `${i.label} ${i.hint}`.toLowerCase().includes(needle)) }))
     .filter((g) => g.items.length)
@@ -29,10 +35,18 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
             className="w-full rounded-xl border border-white/80 bg-white/55 py-2 pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-soft/60 outline-none backdrop-blur focus:border-[#22d3ee] focus:ring-4 focus:ring-[#22d3ee]/15" />
         </label>
       )}
-      {groups.map((g) => (
+      {groups.map((g) => {
+        const hasActive = g.items.some((i) => isActive(loc.pathname, i as NavItem))
+        const isOpen = collapsed || !!needle || hasActive || !shut.includes(g.title)
+        return (
         <div key={g.title} className="flex flex-col gap-0.5">
-          {!collapsed ? <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft/70">{g.title}</div> : <div className="mx-auto mb-1 h-px w-6 bg-[#0e7490]/15" />}
-          {g.items.map((item) => {
+          {!collapsed ? (
+            <button onClick={() => toggleGroup(g.title)} aria-expanded={isOpen} className="group mb-1 flex items-center justify-between rounded-md px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft/70 hover:text-ink">
+              <span className="flex items-center gap-1.5">{g.title}{(g.title === 'Deep Learning' || g.title === 'AI Agents') && <span className="rounded bg-gradient-to-r from-[#0ea5e9] to-[#6366f1] px-1 py-px text-[8.5px] tracking-normal text-white">NEW</span>}</span>
+              <ChevronDown size={12} className={`transition ${isOpen ? '' : '-rotate-90'}`} />
+            </button>
+          ) : <div className="mx-auto mb-1 h-px w-6 bg-[#0e7490]/15" />}
+          {isOpen && g.items.map((item) => {
             const { to, label, icon: Icon } = item
             const target = 'trip' in item && item.trip && lastTripId ? `${to}/${lastTripId}` : to
             const active = isActive(loc.pathname, item as NavItem)
@@ -52,7 +66,8 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
             )
           })}
         </div>
-      ))}
+        )
+      })}
       {!groups.length && <div className="px-3 text-[12px] text-ink-soft">No feature matches “{q}”.</div>}
     </nav>
   )

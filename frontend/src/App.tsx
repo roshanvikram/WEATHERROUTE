@@ -21,9 +21,12 @@ const CheckpointExplorer = lazy(() => import('./pages/features/CheckpointExplore
 const LoadAdvisor = lazy(() => import('./pages/features/LoadAdvisor'))
 const RiskCalculator = lazy(() => import('./pages/features/RiskCalculator'))
 const Thresholds = lazy(() => import('./pages/features/Thresholds'))
-const Insights = lazy(() => import('./pages/features/Insights'))
-const DataQuality = lazy(() => import('./pages/features/DataQuality'))
 const Reports = lazy(() => import('./pages/features/Reports'))
+const AgentPage = lazy(() => import('./pages/ai/AgentPage'))
+const dlPage = (name: keyof typeof import('./pages/dl/DlPages')) => lazy(() => import('./pages/dl/DlPages').then((m) => ({ default: m[name] })))
+const DL_PAGES = [['nowcast', dlPage('NeuralNowcast')], ['gust', dlPage('GustEstimator')], ['outlook', dlPage('RiskOutlook')],
+  ['hazard', dlPage('HazardProbability')], ['anomaly', dlPage('AnomalyDetector')], ['regimes', dlPage('WeatherRegimes')],
+  ['precip', dlPage('PrecipType')], ['explain', dlPage('ExplainableAI')], ['analogs', dlPage('AnalogDays')], ['lab', dlPage('ModelLab')]] as const
 
 function Guarded({ children }: { children: React.ReactNode }) {
   const loc = useLocation()
@@ -58,8 +61,9 @@ export default function App() {
             <Route path="forecast" element={<Guarded><PointForecast /></Guarded>} />
             <Route path="calculator" element={<Guarded><RiskCalculator /></Guarded>} />
             <Route path="thresholds" element={<Guarded><Thresholds /></Guarded>} />
-            <Route path="insights" element={<Guarded><Insights /></Guarded>} />
-            <Route path="data-quality" element={<Guarded><DataQuality /></Guarded>} />
+            {DL_PAGES.map(([p, C]) => <Route key={p} path={`dl/${p}`} element={<Guarded><C /></Guarded>} />)}
+            <Route path="ai/:agentKey" element={<Guarded><AgentPage /></Guarded>} />
+            <Route path="ai/:agentKey/:tripId" element={<Guarded><AgentPage /></Guarded>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

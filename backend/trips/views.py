@@ -4,14 +4,12 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from core.exceptions import WeatherRouteError
-from recommendations.engine import RouteRiskProfile, Segment
-from risk_engine.engine import assess
 from routing.models import Route
 from weather.models import WeatherCheckpoint
 
 from .models import Trip
 from .serializers import TripAnalyzeRequestSerializer, TripDetailSerializer, TripListSerializer
-from .services import TripRequest, analyze_trip
+from .services import TripRequest, analyze_trip, load_sensitivity_rows
 
 
 def detail_queryset():
@@ -70,15 +68,5 @@ class TripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Destr
             loads = sorted(set(range(0, 80_001, 5_000)) | {30_001, 40_001, trip.load_lbs})
         if not loads or len(loads) > 60 or loads[0] < 0 or loads[-1] > 100_000:
             raise WeatherRouteError("Give 1-60 loads between 0 and 100,000 lb.", code="validation_error")
-        routes = []
-        for route in trip.routes.all():
-            cps = list(route.checkpoints.all())
-            rows = []
-            for load in loads:
-                segs = [Segment(c.segment_miles, assess(c.wind_mph, c.rain_in_hr, c.snow_in_hr, load).overall) for c in cps]
-                p = RouteRiskProfile(str(route.index), route.name, route.duration_seconds, route.distance_miles, segs).compute()
-                rows.append({"load_lbs": load, "status": p.status, "max_risk": int(p.max_risk) if p.max_risk else None,
-                             "no_travel_miles": p.miles["NO TRAVEL"], "severe_miles": p.miles["SEVERE"],
-                             "high_miles": p.miles["HIGH"], "average_risk": p.average_risk})
-            routes.append({"route_id": route.id, "index": route.index, "name": route.name, "rows": rows})
+        routes = load_sensitivity_rows(trip, loads)
         return Response({"trip_id": str(trip.id), "trip_load_lbs": trip.load_lbs, "loads": loads, "routes": routes})

@@ -107,3 +107,50 @@ export interface PointForecast {
 }
 export interface LoadRow { load_lbs: number; status: RouteStatus; max_risk: number | null; no_travel_miles: number; severe_miles: number; high_miles: number; average_risk: number | null }
 export interface LoadSensitivity { trip_id: string; trip_load_lbs: number; loads: number[]; routes: { route_id: number; index: number; name: string; rows: LoadRow[] }[] }
+
+// ---------------- deep-learning lab (trained live per location)
+export interface DlModel {
+  key: string; title: string; architecture: string; head: string; params: number; task: string
+  train_samples: number; val_samples: number; epochs: number; best_epoch: number; seconds: number
+  train_loss: number[]; val_loss: number[]; metrics: Record<string, number | null>
+}
+export interface DlNowcastRow {
+  h: number; t: string | null; neural_mph: number; low_mph: number; high_mph: number; spread_mph: number
+  forecast_mph: number | null; level: number | null; label: RiskLabel | null; val_mae: number; persistence_mae: number; skill_pct: number | null
+}
+export type DlStatus = 'ok' | 'single_class' | 'unavailable'
+export interface DlLab {
+  latitude: number; longitude: number; load_lbs: number; fetched_at: string; now: string
+  history_hours: number; forecast_hours: number; validation_days: number; source: string; data_note: string
+  runtime_seconds: number; cached: boolean
+  wind_nowcast: { now_wind_mph: number; now: string; horizons: DlNowcastRow[]; recent: { t: string; wind_mph: number }[] }
+  gust: { val_mae: number; baseline_mae: number; gust_ratio: number; skill_pct: number | null; max_disagreement_mph: number | null
+    series: { t: string; neural_gust_mph: number; forecast_gust_mph: number; wind_mph: number }[] }
+  risk_outlook: { status: DlStatus; horizon_h: number; classes: RiskLabel[]; note?: string; accuracy?: number; persistence_accuracy?: number
+    probabilities: { label: RiskLabel; p: number }[]; most_likely?: RiskLabel; rule_level_at_target?: RiskLabel | null; target_time?: string | null }
+  hazard: { status: DlStatus; threshold: RiskLabel; window_h: number; base_rate: number; note?: string; p_now?: number
+    brier?: number; climatology_brier?: number; auc?: number | null; series?: { t: string; p: number; rule_level: number }[] }
+  saliency: { status: DlStatus; note?: string; method?: string; ranking?: { feature: string; importance: number; now_contribution: number }[] }
+  anomaly: { threshold: number; history_p50: number; flagged_count: number; series: { t: string; score: number; anomalous: boolean }[]
+    flagged: { t: string; score: number; drivers: string[]; wind_mph: number; temp_f: number; rain_in: number; snow_in: number }[] }
+  regimes: { k: number; regimes: { id: number; name: string; share: number; wind_mph: number; gust_mph: number; temp_f: number
+    rain_hours_pct: number; snow_hours_pct: number; cloud_pct: number }[]
+    points: { x: number; y: number; c: number; kind: 'past' | 'forecast'; t?: string }[]; timeline: { t: string; regime: number; name: string }[] }
+  analogs: { days: { date: string; forecast: DlDayStats; matches: { date: string; similarity: number; observed: DlDayStats }[] }[] }
+  precip_type: { status: DlStatus; note?: string; history_counts: Record<string, number>; accuracy?: number; majority_accuracy?: number
+    agreement_with_forecast?: number; series: { t: string; forecast: string; neural?: string; probs?: Record<string, number> }[] }
+  models: DlModel[]
+}
+export interface DlDayStats { max_wind_mph: number; max_gust_mph: number; rain_in: number; snow_in: number; max_level: RiskLabel }
+
+// ---------------- Claude agents
+export type AgentScope = 'chat' | 'trip' | 'point' | 'text'
+export interface AgentInfo { key: string; title: string; summary: string; scope: AgentScope; starter: string; tools: string[] }
+export interface AiStatus { configured: boolean; model: string; agents: AgentInfo[] }
+export type AgentEvent =
+  | { type: 'text'; text: string }
+  | { type: 'thinking' }
+  | { type: 'tool_call'; id: string; name: string; input: unknown }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; trip_id?: string | null }
+  | { type: 'error'; code?: string; message: string }
+  | { type: 'done'; model: string; usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number } }

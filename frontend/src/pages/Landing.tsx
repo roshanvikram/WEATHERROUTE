@@ -1,6 +1,6 @@
 import { animate, motion, useInView, useMotionValue, useSpring, useTransform, type MotionValue } from 'framer-motion'
 import {
-  ArrowRight, BarChart3, Clock, CloudRain, CloudSun, Gauge, History, Map, Route as RouteIcon, ShieldCheck, Snowflake, Sparkles, Wind,
+  ArrowRight, BarChart3, Bot, BrainCircuit, Clock, CloudRain, CloudSun, Gauge, History, Map, Route as RouteIcon, ShieldCheck, Snowflake, Sparkles, Wind,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -333,8 +333,34 @@ export default function Landing() {
           <span className="font-semibold text-white/60">Open-Meteo forecasts</span>
           <span className="font-semibold text-white/60">Mapbox Directions</span>
           <span className="font-semibold text-white/60">OpenStreetMap</span>
+          <span className="font-semibold text-white/60">Claude by Anthropic</span>
         </div>
       </div>
+
+      {/* Intelligence: deep learning + AI agents */}
+      <section className="relative mx-auto max-w-7xl px-6 pt-24">
+        <div className="grid gap-5 md:grid-cols-2">
+          {[
+            { icon: BrainCircuit, tag: '10 deep-learning features', title: 'Neural networks trained on live weather', to: '/app/dl/nowcast', cta: 'Open the DL lab',
+              body: 'Pick any place: an ensemble wind nowcast, gust and hazard-probability networks, an autoencoder anomaly detector, weather regimes, analog days and saliency maps — trained in seconds on the last 92 days of live data, each scored against a baseline.',
+              items: ['Neural wind nowcast', 'Hazard probability', 'Anomaly detector', 'Explainable AI'] },
+            { icon: Bot, tag: '10 Claude AI agents', title: 'Agents that use the real tools', to: '/app/ai/copilot', cta: 'Meet the copilot',
+              body: 'A dispatch copilot, a plain-English trip planner, driver briefings, what-if scenarios, live re-checks and more. Every number they quote comes from a tool call to the live analysis — and they can never recommend an unsafe route.',
+              items: ['Dispatch copilot', 'NL trip planner', 'What-if agent', 'Live re-check'] },
+          ].map((c) => (
+            <motion.div key={c.title} {...fade} className="group relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.04] p-8 backdrop-blur-xl">
+              <div aria-hidden className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[#22d3ee]/15 blur-3xl transition group-hover:bg-[#22d3ee]/25" />
+              <div className="relative">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#67e8f9]/30 bg-[#22d3ee]/10 px-3 py-1 text-[12px] font-semibold text-[#a5f3fc]"><c.icon size={14} /> {c.tag}</div>
+                <h3 className="mt-4 text-2xl font-bold text-white">{c.title}</h3>
+                <p className="mt-3 text-[15px] leading-relaxed text-white/60">{c.body}</p>
+                <div className="mt-5 flex flex-wrap gap-2">{c.items.map((x) => <span key={x} className="rounded-full bg-white/[0.06] px-3 py-1 text-[12px] text-white/70 ring-1 ring-white/10">{x}</span>)}</div>
+                <Link to={c.to} className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#67e8f9] transition group-hover:gap-2.5">{c.cta} <ArrowRight size={15} /></Link>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </section>
 
       {/* Problem */}
       <section className="relative mx-auto max-w-5xl px-6 py-28 text-center">
