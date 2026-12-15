@@ -1,0 +1,150 @@
+{
+  "task": "Predict sustained 10 m wind speed (mph) H hours ahead at the dataset location",
+  "model": "Ridge regression (closed form, lambda=1.0) on lagged wind, gust, pressure, pressure tendency, temperature, wind direction and hour of day",
+  "split": "chronological 70/30 with an H-hour gap; archived period only; scaling fitted on train",
+  "results": [
+    {
+      "horizon_hours": 1,
+      "train": {
+        "rows": 1543,
+        "start": "2026-09-14T06:00:00",
+        "end": "2026-11-17T12:00:00"
+      },
+      "test": {
+        "rows": 661,
+        "start": "2026-11-17T14:00:00",
+        "end": "2026-12-15T02:00:00"
+      },
+      "ridge": {
+        "mae": 0.6391,
+        "rmse": 0.8573,
+        "bias": -0.0697
+      },
+      "persistence_baseline": {
+        "mae": 0.6276,
+        "rmse": 0.8475,
+        "bias": 0.0081
+      },
+      "hour_of_day_climatology_baseline": {
+        "mae": 2.3919,
+        "rmse": 3.0433,
+        "bias": -0.7236
+      },
+      "ridge_mae_improvement_vs_persistence_pct": -1.8324,
+      "test_hours_above_low_wind_threshold": 0,
+      "coefficients": {
+        "intercept": 5.7171,
+        "wind": 2.2988,
+        "wind_lag1": 0.0136,
+        "wind_lag3": -0.008,
+        "wind_lag6": 0.0067,
+        "gust": 0.1594,
+        "pressure": -0.0935,
+        "pressure_tend3": 0.0541,
+        "temp": 0.0024,
+        "dir_sin": 0.0151,
+        "dir_cos": -0.0485,
+        "hour_sin": 0.1546,
+        "hour_cos": -0.0395
+      }
+    },
+    {
+      "horizon_hours": 3,
+      "train": {
+        "rows": 1542,
+        "start": "2026-09-14T06:00:00",
+        "end": "2026-11-17T11:00:00"
+      },
+      "test": {
+        "rows": 658,
+        "start": "2026-11-17T15:00:00",
+        "end": "2026-12-15T00:00:00"
+      },
+      "ridge": {
+        "mae": 1.1106,
+        "rmse": 1.5291,
+        "bias": -0.1411
+      },
+      "persistence_baseline": {
+        "mae": 1.1015,
+        "rmse": 1.5064,
+        "bias": 0.0246
+      },
+      "hour_of_day_climatology_baseline": {
+        "mae": 2.3862,
+        "rmse": 3.0408,
+        "bias": -0.7105
+      },
+      "ridge_mae_improvement_vs_persistence_pct": -0.8261,
+      "test_hours_above_low_wind_threshold": 0,
+      "coefficients": {
+        "intercept": 5.7179,
+        "wind": 1.9498,
+        "wind_lag1": 0.0083,
+        "wind_lag3": -0.1675,
+        "wind_lag6": 0.1367,
+        "gust": 0.2338,
+        "pressure": -0.2676,
+        "pressure_tend3": 0.1377,
+        "temp": -0.0074,
+        "dir_sin": 0.0448,
+        "dir_cos": -0.1052,
+        "hour_sin": 0.4319,
+        "hour_cos": -0.0201
+      }
+    },
+    {
+      "horizon_hours": 6,
+      "train": {
+        "rows": 1540,
+        "start": "2026-09-14T06:00:00",
+        "end": "2026-11-17T09:00:00"
+      },
+      "test": {
+        "rows": 654,
+        "start": "2026-11-17T16:00:00",
+        "end": "2026-12-14T21:00:00"
+      },
+      "ridge": {
+        "mae": 1.526,
+        "rmse": 2.0845,
+        "bias": -0.2318
+      },
+      "persistence_baseline": {
+        "mae": 1.5541,
+        "rmse": 2.1108,
+        "bias": 0.0276
+      },
+      "hour_of_day_climatology_baseline": {
+        "mae": 2.3943,
+        "rmse": 3.0471,
+        "bias": -0.7094
+      },
+      "ridge_mae_improvement_vs_persistence_pct": 1.8081,
+      "test_hours_above_low_wind_threshold": 0,
+      "coefficients": {
+        "intercept": 5.7175,
+        "wind": 1.4809,
+        "wind_lag1": -0.1565,
+        "wind_lag3": 0.089,
+        "wind_lag6": 0.0895,
+        "gust": 0.2695,
+        "pressure": -0.4671,
+        "pressure_tend3": 0.145,
+        "temp": -0.0328,
+        "dir_sin": 0.0575,
+        "dir_cos": -0.1894,
+        "hour_sin": 0.6619,
+        "hour_cos": 0.269
+      }
+    }
+  ],
+  "mae_improvement_vs_persistence_pct_by_horizon": {
+    "1": -1.8324,
+    "3": -0.8261,
+    "6": 1.8081
+  },
+  "geographic_validation": "Not possible: the dataset contains one location.",
+  "adds_value": false,
+  "conclusion": "The ridge model does not meaningfully beat a simple persistence baseline (MAE change by horizon: 1 h -1.8%, 3 h -0.8%, 6 h +1.8%). It cannot be validated geographically (one location), and the test period contains no hours above the LOW wind band, so it cannot be shown to classify hazardous conditions. WeatherRoute therefore does not use a learned model for routing; route checkpoints use Open-Meteo numerical weather prediction forecasts."
+}

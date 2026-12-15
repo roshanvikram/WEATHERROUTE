@@ -1,0 +1,18 @@
+import pytest
+from django.core.cache import cache
+
+
+@pytest.fixture(autouse=True)
+def _isolated_settings(settings):
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    settings.MAPBOX_ACCESS_TOKEN = ""
+    settings.FORCE_DEMO_ROUTING = False
+    settings.HTTP_MAX_RETRIES = 0
+    settings.SECURE_SSL_REDIRECT = False
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_CLASSES": []}
+    import core.http
+    core.http._session = None
+    cache.clear()
+    yield
+    cache.clear()
+    core.http._session = None

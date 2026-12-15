@@ -1,0 +1,22 @@
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from analytics import views as analytics_views
+from core import views as core_views
+from risk_engine import views as risk_views
+from routing import views as routing_views
+from trips.views import TripViewSet
+
+router = DefaultRouter(trailing_slash=True)
+router.register("trips", TripViewSet, basename="trip")
+
+urlpatterns = [
+    path("api/health/", core_views.health, name="health"),
+    path("api/config/", core_views.app_config, name="config"),
+    path("api/geocode/", routing_views.geocode, name="geocode"),
+    path("api/risk/thresholds/", risk_views.thresholds, name="risk-thresholds"),
+    path("api/risk/evaluate/", risk_views.evaluate, name="risk-evaluate"),
+    path("api/analytics/summary/", analytics_views.summary, name="analytics-summary"),
+    path("api/analytics/dataset/", analytics_views.dataset, name="analytics-dataset"),
+    path("api/", include(router.urls)),
+]
