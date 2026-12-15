@@ -48,6 +48,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.RequestLoggingMiddleware",
 ]
 
@@ -130,3 +131,7 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")},
     "loggers": {"django.db.backends": {"level": "WARNING"}},
 }
+
+# The API is stateless JSON with no session or cookie authentication (DEFAULT_AUTHENTICATION_CLASSES is empty),
+# so CSRF middleware has nothing to protect; this is recorded rather than hidden.
+SILENCED_SYSTEM_CHECKS = ["security.W003"]
