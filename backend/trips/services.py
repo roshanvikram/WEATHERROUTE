@@ -35,6 +35,7 @@ class TripRequest:
     departure_at: datetime
     load_lbs: int
     interval_miles: int
+    owner: object = None  # signed-in user, or None for anonymous API use
 
 
 def _level_int(level):
@@ -129,7 +130,7 @@ def analyze_trip(req: TripRequest, *, provider=None, weather_client: OpenMeteoCl
             destination_label=req.destination_label, destination_lat=req.destination_lat,
             destination_lon=req.destination_lon, departure_at=req.departure_at, load_lbs=req.load_lbs,
             interval_miles=req.interval_miles, routing_source=provider.source, weather_source=weather_source,
-            outcome=rec.outcome, warnings=warnings,
+            outcome=rec.outcome, warnings=warnings, owner=req.owner,
         )
         route_by_key = {}
         for opt, cp_rows, profile in built:

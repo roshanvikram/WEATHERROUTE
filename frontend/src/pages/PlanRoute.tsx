@@ -112,7 +112,7 @@ export default function PlanRoute() {
               <LocationInput label="Destination" value={destination} onChange={setDestination} placeholder="e.g. Denver, CO"
                 error={errors.destination} icon={<Flag size={17} />} />
               {config?.geocoding.is_demo && (
-                <p className="text-[13px] text-ink-soft">Demo mode: search covers ~70 major US freight cities. Configure a Mapbox token for full address search.</p>
+                <p className="text-[13px] text-ink-soft">Offline mode: worldwide search is unreachable, so only ~70 major US cities are listed. Check the server's internet connection.</p>
               )}
             </fieldset>
 

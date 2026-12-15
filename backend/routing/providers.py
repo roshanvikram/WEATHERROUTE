@@ -15,12 +15,12 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.core.cache import cache
 
-from core.exceptions import RouteNotFound, WeatherRouteError
+from core.exceptions import ExternalServiceError, RouteNotFound, ServiceUnavailable, WeatherRouteError
 from core.http import get_json
 from weather.units import meters_to_miles
 
 from .gazetteer import CITIES
-from .geometry import cumulative_distances
+from .geometry import cumulative_distances, haversine_miles
 
 
 @dataclass
@@ -94,7 +94,7 @@ class MapboxProvider:
         if cached is not None:
             return [Place(**p) for p in cached]
         data = get_json("Mapbox Geocoding", f"{self.base}/search/geocode/v6/forward", {
-            "q": query, "autocomplete": "true", "limit": limit, "country": "us,ca,mx",
+            "q": query, "autocomplete": "true", "limit": limit,
             "types": "place,locality,postcode,address,street", "access_token": self.token,
         })
         places = []
@@ -115,6 +115,7 @@ class DemoProvider:
     source = "demo"
     name = "Demo (synthetic corridors)"
     AVERAGE_TRUCK_SPEED_MPH = 55.0
+    MAX_STRAIGHT_LINE_MILES = 3500
     # Lateral offsets as a fraction of trip length, and the resulting extra-distance labels.
     CORRIDORS = [("Demo corridor A (direct)", 0.0), ("Demo corridor B (northern arc)", 0.10),
                  ("Demo corridor C (southern arc)", -0.14)]
@@ -123,6 +124,11 @@ class DemoProvider:
         (lon1, lat1), (lon2, lat2) = origin, destination
         if abs(lon1 - lon2) < 1e-4 and abs(lat1 - lat2) < 1e-4:
             raise RouteNotFound("Origin and destination are the same place.")
+        if haversine_miles(lon1, lat1, lon2, lat2) > self.MAX_STRAIGHT_LINE_MILES:
+            raise RouteNotFound(
+                f"These places are more than {self.MAX_STRAIGHT_LINE_MILES:,} miles apart in a straight line. "
+                "Demo routing draws synthetic corridors and cannot plan intercontinental trips; choose two places on "
+                "the same landmass, or set MAPBOX_ACCESS_TOKEN for real road routing.")
         options = []
         for i, (name, offset) in enumerate(self.CORRIDORS):
             coords = self._arc(lon1, lat1, lon2, lat2, offset)
@@ -154,11 +160,25 @@ class DemoProvider:
         return pts
 
     def geocode(self, query: str, limit: int = 6) -> list[Place]:
+        """Worldwide search via Open-Meteo; the offline US list only if that service cannot be reached."""
+        if settings.GEOCODER == "open-meteo":
+            try:
+                from .geocoding import search
+                return search(query, limit)
+            except (ServiceUnavailable, ExternalServiceError):
+                pass
+        return self.builtin_geocode(query, limit)
+
+    def builtin_geocode(self, query: str, limit: int = 6) -> list[Place]:
         q = query.strip().lower()
         if not q:
             return []
-        starts = [c for c in CITIES if c[0].lower().startswith(q)]
-        contains = [c for c in CITIES if q in c[0].lower() and c not in starts]
+        # Match "Dallas", "dall" and also the "Dallas, TX" label this provider returns.
+        q = " ".join(q.replace(",", " ").split())
+        def key(c):
+            return f"{c[0]} {c[1]}".lower()
+        starts = [c for c in CITIES if key(c).startswith(q)]
+        contains = [c for c in CITIES if q in key(c) and c not in starts]
         return [Place(f"{name}, {state}", lat, lon, self.source) for name, state, lat, lon in (starts + contains)[:limit]]
 
 

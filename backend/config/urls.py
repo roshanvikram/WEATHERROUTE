@@ -7,6 +7,7 @@ from core import views as core_views
 from deep import views as deep_views
 from risk_engine import views as risk_views
 from routing import views as routing_views
+from accounts import views as accounts_views
 from trips.views import TripViewSet
 from weather import views as weather_views
 
@@ -14,6 +15,11 @@ router = DefaultRouter(trailing_slash=True)
 router.register("trips", TripViewSet, basename="trip")
 
 urlpatterns = [
+    path("api/auth/register/", accounts_views.register, name="auth-register"),
+    path("api/auth/login/", accounts_views.login, name="auth-login"),
+    path("api/auth/logout/", accounts_views.logout, name="auth-logout"),
+    path("api/auth/me/", accounts_views.me, name="auth-me"),
+    path("api/auth/password/", accounts_views.change_password, name="auth-password"),
     path("api/health/", core_views.health, name="health"),
     path("api/config/", core_views.app_config, name="config"),
     path("api/geocode/", routing_views.geocode, name="geocode"),

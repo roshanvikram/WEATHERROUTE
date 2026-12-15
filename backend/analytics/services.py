@@ -10,12 +10,12 @@ from django.db.models import Avg, Count, Q, Sum
 from risk_engine.engine import RiskLevel
 from risk_engine.models import RiskAssessment
 from routing.models import Route
-from trips.models import Trip
+from accounts.auth import visible_trips
 
 
-def usage_summary(recent: int = 12) -> dict:
-    trips = Trip.objects.all()
-    routes = Route.objects.all()
+def usage_summary(recent: int = 12, user=None) -> dict:
+    trips = visible_trips(user)
+    routes = Route.objects.filter(trip__in=trips)
     totals = routes.aggregate(
         routes=Count("id"), recommended=Count("id", filter=Q(is_recommended=True)),
         low=Sum("low_miles"), moderate=Sum("moderate_miles"), high=Sum("high_miles"), severe=Sum("severe_miles"),
@@ -23,7 +23,7 @@ def usage_summary(recent: int = 12) -> dict:
     )
     rec_totals = routes.filter(is_recommended=True).aggregate(
         severe=Sum("severe_miles"), high=Sum("high_miles"), avg_risk=Avg("average_risk"))
-    cp_levels = dict(RiskAssessment.objects.values_list("overall_level").annotate(n=Count("id")))
+    cp_levels = dict(RiskAssessment.objects.filter(checkpoint__route__trip__in=trips).values_list("overall_level").annotate(n=Count("id")))
     outcomes = dict(trips.values_list("outcome").annotate(n=Count("id")))
     recent_trips = []
     for t in trips.prefetch_related("routes").order_by("-created_at")[:recent]:

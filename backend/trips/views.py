@@ -3,6 +3,7 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from accounts.auth import visible_trips
 from core.exceptions import WeatherRouteError
 from routing.models import Route
 from weather.models import WeatherCheckpoint
@@ -29,9 +30,9 @@ class TripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Destr
     """
 
     def get_queryset(self):
-        if self.action == "retrieve":
-            return detail_queryset()
-        qs = Trip.objects.prefetch_related(Prefetch("routes", queryset=Route.objects.defer("geometry")))
+        if self.action in ("retrieve", "load_sensitivity"):
+            return visible_trips(self.request.user, detail_queryset())
+        qs = visible_trips(self.request.user).prefetch_related(Prefetch("routes", queryset=Route.objects.defer("geometry")))
         outcome = self.request.query_params.get("outcome")
         return qs.filter(outcome=outcome) if outcome else qs
 
@@ -50,6 +51,7 @@ class TripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Destr
             destination_label=d["destination"]["label"], destination_lat=d["destination"]["latitude"],
             destination_lon=d["destination"]["longitude"], departure_at=d["departure_at"], load_lbs=d["load_lbs"],
             interval_miles=int(d["interval_miles"]),
+            owner=request.user if request.user.is_authenticated else None,
         ))
         trip = detail_queryset().get(pk=trip.pk)
         return Response(TripDetailSerializer(trip).data, status=status.HTTP_201_CREATED)
@@ -57,7 +59,7 @@ class TripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Destr
     @action(detail=True, methods=["get"], url_path="load-sensitivity")
     def load_sensitivity(self, request, pk=None):
         """Re-rate every stored checkpoint at other truck loads with the same risk engine (weather unchanged)."""
-        trip = detail_queryset().get(pk=self.get_object().pk)
+        trip = self.get_object()
         raw = request.query_params.get("loads")
         if raw:
             try:

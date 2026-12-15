@@ -23,11 +23,27 @@ Errors always use one envelope:
 | GET | `/api/health/` | `{"status":"ok","database":"ok"}` (503 if the DB is down) |
 | GET | `/api/config/` | Data sources and whether each is demo, forecast horizon, Mapbox public token, thresholds, intervals |
 
+## Accounts
+
+Token authentication: send `Authorization: Token <key>`. Signed-in users only see and change their own
+trips (list, detail, load sensitivity, analytics, and the AI agents' trip tools); anonymous API callers only
+see trips created without a token.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/auth/register/` | `{name, email, password}` → 201 `{token, user}`. Password rules: 8+ characters, not common, not only numbers, not like your name or email |
+| POST | `/api/auth/login/` | `{email, password}` → `{token, user}`; 401 `invalid_credentials` |
+| POST | `/api/auth/logout/` | Revokes the token (204) |
+| GET / PATCH | `/api/auth/me/` | The signed-in user; PATCH `{name}` renames |
+| POST | `/api/auth/password/` | `{current_password, new_password}` → new `{token, user}`; other sessions are signed out |
+
+Sign-up, sign-in and password changes are limited per IP (`AUTH_RATE_LIMIT`, default 20/minute).
+
 ## Places and weather
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/geocode/?q=Chicago` | Autocomplete, ≥ 2 characters. `{"results":[{label,latitude,longitude,source}], "source":"mapbox"\|"demo"}` |
+| GET | `/api/geocode/?q=Chicago` | Autocomplete, ≥ 2 characters. `{"results":[{label,latitude,longitude,source}], "source":"mapbox"\|"open-meteo"\|"demo"}`. Worldwide: Mapbox with a token, otherwise Open-Meteo Geocoding; "City, Region" input is ranked by the region (e.g. `Paris, TX`) |
 | GET | `/api/weather/point/?lat=41.88&lon=-87.63&load_lbs=40000&hours=48` | Live Open-Meteo forecast for one point: hourly wind, gusts, rain, snow, temperature and the risk level per hour for the given load |
 
 ## Risk

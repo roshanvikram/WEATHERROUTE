@@ -103,18 +103,20 @@ cd backend && .venv/bin/pytest -q
 cd frontend && npx tsc -b && npm run build
 ```
 
-The backend suite (151 tests) covers the neural-network library (including a finite-difference
+The backend suite (171 tests) covers the neural-network library (including a finite-difference
 gradient check), every DL feature on synthetic series, the agent loop and SSE endpoint with a scripted
 Claude client, every agent tool against real analyses, unit conversion, every risk threshold boundary, checkpoint
 geometry, Open-Meteo batching / caching / horizon handling, recommendation ordering, the Mapbox
-provider (mocked HTTP), the dataset pipeline and the full API against PostgreSQL.
+provider (mocked HTTP), worldwide place search, accounts and per-user trip privacy, the dataset pipeline and the
+full API against PostgreSQL.
 
 ## Demo mode vs live data
 
 | | With credentials | Without credentials |
 |---|---|---|
 | Routes | Mapbox Directions, up to 3 real alternatives (never padded) | **Demo**: 3 synthetic corridors between the *real* origin and destination, labelled “Demo routes” everywhere |
-| Place search | Mapbox Geocoding (US, CA, MX) | **Demo**: built-in gazetteer of ~70 US cities |
+| Place search | Mapbox Geocoding, worldwide | **Live, worldwide**: Open-Meteo Geocoding (GeoNames, no key). Only if that is unreachable: built-in list of ~70 US cities, labelled Demo |
+| Trip length | Whatever Mapbox can route | Demo corridors refuse trips over 3,500 straight-line miles (no intercontinental “routes” across oceans) |
 | Map | Mapbox GL JS (`MAPBOX_PUBLIC_TOKEN`) | MapLibre GL + OpenStreetMap tiles, labelled “Demo basemap” |
 | Weather | **Always live** Open-Meteo forecast | **Always live** Open-Meteo forecast — weather is never simulated |
 | Deep learning | Always live — trained on Open-Meteo's past 92 days for the chosen place | Same (needs no key) |
@@ -170,6 +172,15 @@ cached for the hour; the UI retrains every 15 minutes in Live mode.
   "single class" instead of inventing probabilities.
 - Risk levels always come from the rule engine. Neural outputs are context and never change a level or a
   recommendation.
+
+## Accounts
+
+The app pages (`/app/...`) need an account: **Create account** or **Sign in** at `/login` / `/signup`.
+Accounts are email + password (Django's password hashing and validators), with an API token per user
+stored in the browser. Each user sees only their own trips, history and analytics, and the AI agents can
+only open the signed-in user's trips. Settings → Account renames you, changes the password (signing out
+other devices) and signs out. If `npm run dev` ever fails with “Failed to resolve import” after a
+`git pull`, the new `predev` check installs the missing packages automatically.
 
 ## AI agents (Claude)
 

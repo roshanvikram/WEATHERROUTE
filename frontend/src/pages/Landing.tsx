@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Backdrop } from '../components/backdrop/WeatherField'
 import Logo from '../components/Logo'
+import { useAuth } from '../hooks/auth'
 import { RiskBadge } from '../components/ui'
 import type { RiskLabel } from '../lib/types'
 
@@ -260,6 +261,7 @@ const BANDS: { icon: typeof Wind; title: string; rows: [RiskLabel, string][] }[]
 /* ------------------------------------------------------------------ */
 
 export default function Landing() {
+  const session = useAuth()
   const { sx, sy, onMove, onLeave } = useParallax()
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -280,7 +282,9 @@ export default function Landing() {
             <a href="#safety" className="transition hover:text-white">Safety rules</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white sm:block">Dashboard</Link>
+            {session
+              ? <Link to="/app" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white sm:block">Dashboard</Link>
+              : <Link to="/login" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:text-white sm:block">Sign in</Link>}
             <Link to="/app/plan" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-navy-900 transition hover:bg-white/90">Plan a route <ArrowRight size={16} /></Link>
           </div>
         </header>
@@ -310,7 +314,7 @@ export default function Landing() {
               <Link to="/app/plan" className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#7dd3fc] px-6 py-3.5 font-semibold text-[#03121a] shadow-[0_12px_40px_-10px_rgba(14,165,233,0.8)] transition hover:brightness-110">
                 Plan a route <ArrowRight size={18} className="transition group-hover:translate-x-0.5" />
               </Link>
-              <Link to="/app" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-6 py-3.5 font-semibold text-white backdrop-blur transition hover:bg-white/10">Open dashboard</Link>
+              <Link to={session ? '/app' : '/signup'} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-6 py-3.5 font-semibold text-white backdrop-blur transition hover:bg-white/10">{session ? 'Open dashboard' : 'Create account'}</Link>
             </motion.div>
             <motion.dl initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-14 grid max-w-lg grid-cols-3 gap-6">
               {FACTS.map((f) => (

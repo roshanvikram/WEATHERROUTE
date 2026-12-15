@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from '../lib/api'
+import { auth } from './auth'
 import type { AppConfig } from '../lib/types'
 
 export interface Preferences { defaultLoad: number; defaultInterval: 10 | 25 | 50 }
@@ -23,6 +24,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   })
   const [lastTripId, setLast] = useState<string | null>(() => localStorage.getItem(LAST_TRIP_KEY))
 
+  // The remembered trip belongs to whoever was signed in: forget it when the account changes.
+  useEffect(() => {
+    let uid = auth.get()?.user.id ?? null
+    return auth.subscribe(() => {
+      const next = auth.get()?.user.id ?? null
+      if (next !== uid) { uid = next; setLast(null); localStorage.removeItem(LAST_TRIP_KEY) }
+    })
+  }, [])
   useEffect(() => { api.config().then(setConfig).catch((e: Error) => setConfigError(e.message)) }, [])
 
   const setPrefs = (p: Preferences) => { setPrefsState(p); localStorage.setItem(PREF_KEY, JSON.stringify(p)) }

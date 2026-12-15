@@ -7,6 +7,7 @@ def _isolated_settings(settings):
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     settings.MAPBOX_ACCESS_TOKEN = ""
     settings.FORCE_DEMO_ROUTING = False
+    settings.GEOCODER = "builtin"  # tests never hit the live geocoder unless they opt in
     settings.HTTP_MAX_RETRIES = 0
     settings.SECURE_SSL_REDIRECT = False
     settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_CLASSES": []}

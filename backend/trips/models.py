@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -17,6 +18,8 @@ class Trip(models.Model):
         DEMO = "demo", "Demo"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
+                              related_name="trips")
     origin_label = models.CharField(max_length=255)
     origin_lat = models.FloatField(validators=[MinValueValidator(-90), MaxValueValidator(90)])
     origin_lon = models.FloatField(validators=[MinValueValidator(-180), MaxValueValidator(180)])

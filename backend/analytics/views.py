@@ -8,7 +8,7 @@ from .services import DatasetArtefactsMissing, dataset_insights, usage_summary
 
 @api_view(["GET"])
 def summary(request):
-    return Response(usage_summary())
+    return Response(usage_summary(user=request.user))
 
 
 @api_view(["GET"])

@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, Plus, Search, Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Menu, Plus, Search, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import WeatherField from '../components/backdrop/WeatherField'
 import Logo from '../components/Logo'
 import { SourceBadge } from '../components/ui'
 import { useApp } from '../hooks/AppContext'
+import { auth, useAuth } from '../hooks/auth'
+import { api } from '../lib/api'
 import { ALL_NAV, NAV_GROUPS, type NavItem } from './nav'
 
 function isActive(pathname: string, item: NavItem) {
@@ -86,6 +88,36 @@ function DataSources() {
   )
 }
 
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
+}
+
+function UserChip({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+  const session = useAuth()
+  const nav = useNavigate()
+  if (!session) return null
+  const { user } = session
+  const signOut = async () => {
+    try { await api.logout() } catch { /* already signed out on the server */ }
+    auth.set(null)
+    nav('/login', { replace: true })
+  }
+  return (
+    <div className={`flex items-center gap-2.5 rounded-xl border border-white/80 bg-white/55 p-2 backdrop-blur ${collapsed ? 'flex-col' : ''}`}>
+      <Link to="/app/settings" onClick={onNavigate} title={`${user.name} · ${user.email}`}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#0ea5e9] to-[#2dd4bf] text-[13px] font-bold text-white">{initials(user.name)}</Link>
+      {!collapsed && (
+        <Link to="/app/settings" onClick={onNavigate} className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold text-ink">{user.name}</div>
+          <div className="truncate text-[11.5px] text-ink-soft">{user.email}</div>
+        </Link>
+      )}
+      <button onClick={signOut} aria-label="Sign out" title="Sign out"
+        className="rounded-lg p-2 text-ink-soft transition hover:bg-white hover:text-[#b42318]"><LogOut size={16} /></button>
+    </div>
+  )
+}
+
 function SidebarBody({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; layoutId: string; collapsed?: boolean }) {
   return (
     <>
@@ -101,6 +133,7 @@ function SidebarBody({ onNavigate, layoutId, collapsed }: { onNavigate?: () => v
         </Link>
         <div className="sidebar-scroll -mr-2 min-h-0 flex-1 overflow-y-auto pr-2 [mask-image:linear-gradient(to_bottom,black_92%,transparent)]"><Nav onNavigate={onNavigate} layoutId={layoutId} collapsed={collapsed} /></div>
         {!collapsed && <div className="shrink-0"><DataSources /></div>}
+        <div className="shrink-0"><UserChip collapsed={collapsed} onNavigate={onNavigate} /></div>
       </div>
     </>
   )

@@ -26,9 +26,10 @@ def health(request):
 def app_config(request):
     """What the frontend needs to know about data sources so it can label demo vs live data honestly."""
     provider = get_provider()
+    geo_source = provider.source if provider.source != "demo" or settings.GEOCODER != "open-meteo" else "open-meteo"
     return Response({
         "routing": {"source": provider.source, "provider": provider.name, "is_demo": provider.source == "demo"},
-        "geocoding": {"source": provider.source, "is_demo": provider.source == "demo"},
+        "geocoding": {"source": geo_source, "is_demo": geo_source == "demo"},
         "weather": {"source": "open-meteo", "provider": "Open-Meteo Forecast API", "is_demo": False,
                     "forecast_days": FORECAST_DAYS, "horizon_end": horizon_end().isoformat()},
         "map": {"mapbox_public_token": os.getenv("MAPBOX_PUBLIC_TOKEN", "")},

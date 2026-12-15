@@ -10,7 +10,12 @@ from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from accounts.auth import user_from_request, visible_trips
+
 from .agents import AGENTS, configured, run_agent
+from .tools import ACTING_USER
 
 MAX_MESSAGES = 30
 MAX_CHARS = 8000
@@ -58,6 +63,7 @@ def run(request, key: str):
     if clean[0]["role"] != "user" or clean[-1]["role"] != "user":
         return _err(400, "validation_error", "The conversation must start and end with a user message.")
 
+    user = user_from_request(request)
     ctx = {}
     if agent.scope == "trip":
         ctx["trip_id"] = str(body.get("trip_id") or "")
@@ -71,8 +77,16 @@ def run(request, key: str):
             return _err(400, "validation_error", "Choose a location first.")
     if agent.scope == "chat" and body.get("trip_id"):
         ctx["trip_id"] = str(body["trip_id"])
+    if ctx.get("trip_id"):
+        try:
+            found = visible_trips(user).filter(pk=ctx["trip_id"]).exists()
+        except (DjangoValidationError, ValueError):
+            found = False
+        if not found:
+            return _err(404, "not_found", "That trip does not exist or belongs to another account.")
 
     def events():
+        token = ACTING_USER.set(user)
         try:
             for ev in run_agent(agent, clean, ctx):
                 yield f"data: {json.dumps(ev, default=str)}\n\n"
@@ -80,6 +94,8 @@ def run(request, key: str):
             import logging
             logging.getLogger("weatherroute.ai").exception("agent_failed agent=%s", key)
             yield "data: " + json.dumps({"type": "error", "message": "The agent failed unexpectedly."}) + "\n\n"
+        finally:
+            ACTING_USER.reset(token)
 
     resp = StreamingHttpResponse(events(), content_type="text/event-stream")
     resp["Cache-Control"] = "no-cache"

@@ -5,6 +5,8 @@ import { PageSkeleton } from './components/ui'
 import { AppProvider } from './hooks/AppContext'
 import AppLayout from './layouts/AppLayout'
 import Landing from './pages/Landing'
+import RequireAuth from './components/RequireAuth'
+import AuthPage from './pages/Auth'
 
 const Overview = lazy(() => import('./pages/Overview'))
 const PlanRoute = lazy(() => import('./pages/PlanRoute'))
@@ -43,7 +45,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/app" element={<AppLayout />}>
+          <Route path="/login" element={<AuthPage mode="login" />} />
+          <Route path="/signup" element={<AuthPage mode="signup" />} />
+          <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<Guarded><Overview /></Guarded>} />
             <Route path="plan" element={<Guarded><PlanRoute /></Guarded>} />
             <Route path="analysis" element={<Guarded><RouteAnalysis /></Guarded>} />

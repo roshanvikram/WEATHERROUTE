@@ -154,3 +154,6 @@ export type AgentEvent =
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; trip_id?: string | null }
   | { type: 'error'; code?: string; message: string }
   | { type: 'done'; model: string; usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number } }
+
+export interface AuthUser { id: number; name: string; email: string; date_joined: string }
+export interface AuthSession { token: string; user: AuthUser }

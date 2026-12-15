@@ -4,12 +4,14 @@ tool validates its arguments; a bad call comes back as an error result, never an
 from __future__ import annotations
 
 import math
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Prefetch
 from rest_framework import serializers
 
+from accounts.auth import visible_trips
 from core.exceptions import WeatherRouteError
 from risk_engine.engine import THRESHOLD_TABLE, RiskLevel, assess
 from routing.models import Route
@@ -27,13 +29,17 @@ class ToolError(Exception):
     pass
 
 
+# The user the agent acts for (set per run by ai.views). Agents only see and create that user's trips.
+ACTING_USER: ContextVar = ContextVar("weatherroute_ai_user", default=None)
+
+
 def _label(v):
     return LABELS.get(int(v)) if v else None
 
 
 def _trip(trip_id: str) -> Trip:
     try:
-        return (Trip.objects.select_related("recommendation__recommended_route")
+        return (visible_trips(ACTING_USER.get()).select_related("recommendation__recommended_route")
                 .prefetch_related(Prefetch("routes", queryset=Route.objects.order_by("rank")),
                                   Prefetch("routes__checkpoints", queryset=WeatherCheckpoint.objects.order_by("sequence")))
                 .get(pk=trip_id))
@@ -112,11 +118,13 @@ def t_analyze_trip(args):
     if not s.is_valid():
         raise ToolError(f"Invalid trip request: {s.errors}")
     d = s.validated_data
+    user = ACTING_USER.get()
     trip = analyze_trip(TripRequest(
         origin_label=d["origin"]["label"], origin_lat=d["origin"]["latitude"], origin_lon=d["origin"]["longitude"],
         destination_label=d["destination"]["label"], destination_lat=d["destination"]["latitude"],
         destination_lon=d["destination"]["longitude"], departure_at=d["departure_at"], load_lbs=d["load_lbs"],
-        interval_miles=int(d["interval_miles"])))
+        interval_miles=int(d["interval_miles"]),
+        owner=user if getattr(user, "is_authenticated", False) else None))
     return trip_summary(_trip(str(trip.pk)), hazards_per_route=3)
 
 
