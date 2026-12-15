@@ -306,6 +306,10 @@ def _run_anthropic(agent: Agent, messages: list[dict], ctx: dict, *, client=None
 # Same effort as on Claude: at "low", gpt-oss misread the load rules (safety first, accuracy before tokens).
 GROQ_REASONING = {"low": "low", "medium": "medium", "high": "high"}
 GROQ_MAX_WAIT_SECONDS = 60   # a per-minute limit always resets within a minute; wait for it rather than fail
+# Serverless hosts stop a request after a few minutes (Vercel: 300 s). After ANSWER_AFTER the next round must
+# answer (tools off); no rate-limit wait may run past HARD_STOP.
+GROQ_ANSWER_AFTER_SECONDS = 120
+GROQ_HARD_STOP_SECONDS = 240
 
 
 def _groq_error_event(status: int, body: dict | None) -> dict:
@@ -404,7 +408,8 @@ class _GroqHTTPError(Exception):
         return (self.status == 429 or (self.status == 413 and "per minute" in d)) and "per day" not in d
 
 
-def _groq_turn(http, models: list[str], convo: list[dict], tools: list[dict], agent: Agent):
+def _groq_turn(http, models: list[str], convo: list[dict], tools: list[dict], agent: Agent, *, final: bool = False,
+               deadline: float | None = None):
     """Stream one completion. On a per-minute rate limit, try the next model; if every model is limited, wait
     (at most GROQ_MAX_WAIT_SECONDS) for the soonest reset and go round once more. Yields {"_model": m} first,
     {"_waiting": s} while waiting, then the stream's chunks."""
@@ -416,6 +421,8 @@ def _groq_turn(http, models: list[str], convo: list[dict], tools: list[dict], ag
         last = None
         for m in models:
             payload = {"model": m, "messages": convo, "tools": tools, "stream": True, "max_completion_tokens": 8192}
+            if final:
+                payload["tool_choice"] = "none"   # last round: answer from the results so far
             if m.startswith("openai/gpt-oss"):
                 payload["reasoning_effort"] = GROQ_REASONING.get(agent.effort, "medium")
             try:
@@ -434,7 +441,7 @@ def _groq_turn(http, models: list[str], convo: list[dict], tools: list[dict], ag
                 yield from stream
             return
         wait = soonest if soonest is not None else 10.0
-        if waited + wait > GROQ_MAX_WAIT_SECONDS:
+        if waited + wait > GROQ_MAX_WAIT_SECONDS or (deadline is not None and time.monotonic() + wait > deadline):
             raise last
         yield {"_waiting": wait}
         time.sleep(wait + 0.5)
@@ -454,6 +461,9 @@ def _run_groq(agent: Agent, messages: list[dict], ctx: dict, *, http=None) -> It
     usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0}
     retries = 0
     turn = 0
+    answered: dict[str, str] = {}   # (tool, arguments) -> id of the call that already answered it
+    import time
+    started = time.monotonic()
     while turn < MAX_TURNS:
         turn += 1
         text_parts: list[str] = []
@@ -462,7 +472,9 @@ def _run_groq(agent: Agent, messages: list[dict], ctx: dict, *, http=None) -> It
         thinking = False
         _fit_budget(convo, tools)
         try:
-            for chunk in _groq_turn(http, models, convo, tools, agent):
+            final = turn == MAX_TURNS or time.monotonic() - started > GROQ_ANSWER_AFTER_SECONDS
+            for chunk in _groq_turn(http, models, convo, tools, agent, final=final,
+                                    deadline=started + GROQ_HARD_STOP_SECONDS):
                 if "_model" in chunk:
                     model = chunk["_model"]
                     continue
@@ -529,6 +541,18 @@ def _run_groq(agent: Agent, messages: list[dict], ctx: dict, *, http=None) -> It
                 args = json.loads(c["arguments"] or "{}")
             except ValueError:
                 args = None    # execute() reports INVALID_JSON back to the model
+            key = f"{c['name']}:{json.dumps(args, sort_keys=True)}"
+            if args is not None and key in answered:
+                # The same call again returns the same data: point back to it instead of re-running it, so a
+                # model looping on a trimmed result moves on to its answer.
+                yield _event("tool_call", id=c["id"], name=c["name"], input=args)
+                yield _event("tool_result", id=c["id"], name=c["name"], ok=True, summary="already answered above",
+                             trip_id=None)
+                convo.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps({
+                    "note": "Identical to an earlier call in this conversation; its result is above. Do not "
+                            "repeat it: answer from the data you have, or change the arguments (e.g. route_index)."})})
+                continue
+            answered[key] = c["id"]
             parsed.append((c["id"], c["name"], args))
         for ev, done in _run_tools(parsed):
             yield ev
@@ -544,7 +568,8 @@ def _run_groq(agent: Agent, messages: list[dict], ctx: dict, *, http=None) -> It
 GROQ_TOOL_RESULT_CHARS = 12_000   # ~3k tokens: leaves room in an 8k tokens-per-minute plan
 
 
-_CUT_NOTE = " …[cut to fit the Groq plan's token limit; call the tool again for a narrower view, e.g. one route_index]"
+_CUT_NOTE = (" …[shortened to fit the Groq plan's token limit. Answer from what is shown; calling the same tool "
+             "with the same arguments returns the same data. For more detail on one route, call it with route_index.]")
 _MIN_KEEP = 1200
 
 

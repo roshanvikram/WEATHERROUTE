@@ -386,3 +386,45 @@ def test_groq_requests_are_trimmed_to_the_budget(groq):
     untouched = [{"role": "tool", "content": "C" * 50000}]
     agents_mod._fit_budget(untouched, [])
     assert untouched[0]["content"] == "C" * 50000
+
+
+def test_groq_repeated_identical_call_is_not_rerun(groq, monkeypatch):
+    runs = []
+    real = agents_mod.execute
+    monkeypatch.setattr(agents_mod, "execute", lambda n, a: (runs.append(n), real(n, a))[1])
+    http = FakeGroq([g_tool("get_thresholds", {}, "c1"), g_tool("get_thresholds", {}, "c2"), g_text("Done.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert runs == ["get_thresholds"]
+    second = [e for e in events if e["type"] == "tool_result"][1]
+    assert second["summary"] == "already answered above"
+    assert "Do not repeat it" in http.requests[2]["json"]["messages"][-1]["content"]
+    assert events[-1]["type"] == "done"
+
+
+def test_groq_last_round_turns_tools_off(groq, monkeypatch):
+    monkeypatch.setattr(agents_mod, "MAX_TURNS", 3)
+    http = FakeGroq([g_tool("evaluate_risk", {"wind_mph": 10, "load_lbs": 0}, "a"),
+                     g_tool("evaluate_risk", {"wind_mph": 50, "load_lbs": 0}, "b"), g_text("Answer.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert [r["json"].get("tool_choice") for r in http.requests] == [None, None, "none"]
+    assert events[-1]["type"] == "done" and not any(e["type"] == "error" for e in events)
+
+
+def test_groq_answers_once_the_time_budget_is_spent(groq, monkeypatch):
+    clock = iter([0.0, 0.0, 130.0, 130.0, 130.0, 130.0])
+    monkeypatch.setattr("time.monotonic", lambda: next(clock, 130.0))
+    http = FakeGroq([g_tool("get_thresholds", {}, "a"), g_text("Best plan: leave now.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert [r["json"].get("tool_choice") for r in http.requests] == [None, "none"]
+    assert events[-1]["type"] == "done"
+
+
+def test_groq_rate_limit_wait_never_passes_the_hard_stop(groq, monkeypatch):
+    groq.GROQ_FALLBACK_MODEL = ""
+    monkeypatch.setattr("time.monotonic", lambda: 230.0)   # 10 s before the deadline below
+    slept = []
+    monkeypatch.setattr("time.sleep", slept.append)
+    limited = FakeGroqResponse(429, body={"error": {"message": "tokens per minute"}}, headers={"retry-after": "20"})
+    with pytest.raises(agents_mod._GroqHTTPError):
+        list(agents_mod._groq_turn(FakeGroq([limited]), ["m"], [], [], AGENTS["policy"], deadline=240.0))
+    assert slept == []
