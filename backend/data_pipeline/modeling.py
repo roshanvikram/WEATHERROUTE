@@ -96,8 +96,8 @@ def evaluate(us: pd.DataFrame) -> dict:
         "geographic_validation": "Not possible: the dataset contains one location.",
         "adds_value": bool(best_gain >= 5 and any_risky),
         "conclusion": (
-            f"The ridge model {verdict} a simple persistence baseline (MAE change by horizon: "
-            + ", ".join(f"{h} h {g:+.1f}%" for h, g in gains.items())
+            f"The ridge model {verdict} a simple persistence baseline (ridge error vs persistence by horizon: "
+            + ", ".join(f"{h} h {-g:+.1f}% MAE" for h, g in gains.items())
             + "). It cannot be validated geographically (one location), and the test period contains "
             + ("few" if any_risky else "no")
             + " hours above the LOW wind band, so it cannot be shown to classify hazardous conditions. "

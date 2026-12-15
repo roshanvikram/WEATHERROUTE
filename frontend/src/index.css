@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope Variable", "Inter Variable", ui-sans-serif, sans-serif;
+
+  /* Deep navy foundation */
+  --color-navy-950: #060f1f;
+  --color-navy-900: #0b1b33;
+  --color-navy-800: #12284a;
+  --color-navy-700: #1c3a66;
+  --color-navy-600: #2a4f85;
+  --color-navy-100: #e6ecf5;
+  --color-navy-50: #f3f6fb;
+  --color-ink: #13203a;
+  --color-ink-soft: #55627a;
+  --color-line: #e3e8f0;
+  --color-accent: #4f6bff;
+
+  /* Route identity (validated categorical slots 1-3) */
+  --color-route-a: #257de0;
+  --color-route-b: #f47230;
+  --color-route-c: #00b894;
+
+  /* Risk status palette (always shown with icon + label) */
+  --color-risk-low: #0aac23;
+  --color-risk-moderate: #fbb315;
+  --color-risk-high: #f18a59;
+  --color-risk-severe: #dc3c3d;
+  --color-risk-notravel: #7a1426;
+  --color-risk-unknown: #9aa4b5;
+
+  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04), 0 8px 24px -12px rgb(11 27 51 / 0.12);
+  --shadow-float: 0 12px 40px -12px rgb(11 27 51 / 0.28);
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { @apply bg-navy-50 text-ink font-sans; }
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+@utility card { @apply rounded-2xl border border-white; background: rgb(255 255 255 / 0.86); backdrop-filter: blur(12px) saturate(1.3); box-shadow: 0 0 0 1px rgb(19 32 58 / 0.05), var(--shadow-card); }
+@utility glass { background: rgb(255 255 255 / 0.72); backdrop-filter: blur(14px) saturate(1.4); }
+@utility label { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft; }
+@utility tabular { font-variant-numeric: tabular-nums; }
+
+@utility input {
+  @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none transition
+    placeholder:text-ink-soft/60 focus:border-accent focus:ring-4 focus:ring-accent/15;
+}
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+    disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25; }
+@utility btn-primary { @apply btn text-white; background: linear-gradient(100deg, #12284a, #2b3f8f); box-shadow: 0 8px 20px -10px rgb(43 63 143 / 0.8); &:hover { filter: brightness(1.15); } }
+@utility btn-secondary { @apply btn border border-line bg-white text-ink hover:bg-navy-50; }
+@utility btn-ghost { @apply btn text-ink-soft hover:bg-navy-100 hover:text-ink; }
+
+@utility skeleton { @apply rounded-lg bg-navy-100; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+
+@keyframes dash { to { stroke-dashoffset: 0; } }
+
+/* ---- Motion & graphic utilities ---- */
+@keyframes drift-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(120px,60px) scale(1.12); } }
+@keyframes drift-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-140px,80px) scale(0.92); } }
+@keyframes drift-c { 0%,100% { transform: translate(0,0); } 50% { transform: translate(90px,-70px); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes float { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(8deg); } }
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(2.4); opacity: 0; } }
+@utility animate-drift-a { animation: drift-a 22s ease-in-out infinite; }
+@utility animate-drift-b { animation: drift-b 26s ease-in-out infinite; }
+@utility animate-drift-c { animation: drift-c 30s ease-in-out infinite; }
+@utility animate-spin-slow { animation: spin-slow 60s linear infinite; }
+@utility animate-float { animation: float 7s ease-in-out infinite; }
+@utility animate-ping-soft { animation: ping-soft 2.2s cubic-bezier(0,0,.2,1) infinite; }
+
+@utility bg-grid-dark {
+  background-image: linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+@utility bg-grid-light {
+  background-image: radial-gradient(rgb(19 32 58 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+/* Diagonal hatch texture (45°) for secondary bars. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 7px);
+}
+@utility text-gradient {
+  background: linear-gradient(100deg, #5aa9f5 0%, #7c8cff 35%, #b07cff 60%, #3fd8c0 85%, #5aa9f5 100%);
+  background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 8s linear infinite;
+}
+@utility glass-dark {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.025));
+  border: 1px solid rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 60px -24px rgb(0 0 0 / 0.6);
+}
+@utility card-hover { transition: transform .25s ease, box-shadow .25s ease; &:hover { transform: translateY(-2px); box-shadow: var(--shadow-float); } }
+
+.mapboxgl-popup-content, .maplibregl-popup-content { @apply rounded-xl p-0 shadow-xl; box-shadow: var(--shadow-float); }
+.mapboxgl-popup-close-button, .maplibregl-popup-close-button { @apply px-2 text-lg text-ink-soft; }
+
+input[type="range"].slider { @apply w-full appearance-none bg-transparent; }
+input[type="range"].slider::-webkit-slider-runnable-track { @apply h-1.5 rounded-full bg-navy-100; }
+input[type="range"].slider::-webkit-slider-thumb { @apply -mt-[7px] h-5 w-5 appearance-none rounded-full border-2 border-white bg-navy-900 shadow; }
+input[type="range"].slider::-moz-range-track { @apply h-1.5 rounded-full bg-navy-100; }
+input[type="range"].slider::-moz-range-thumb { @apply h-4 w-4 rounded-full border-2 border-white bg-navy-900; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
