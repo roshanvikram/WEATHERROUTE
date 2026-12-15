@@ -24,14 +24,14 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
     <nav className="flex flex-col gap-3" aria-label="Main">
       {!collapsed && (
         <label className="relative block">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft/70" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a feature" aria-label="Find a feature"
-            className="w-full rounded-xl border border-white/10 bg-white/[0.06] py-2 pl-8 pr-3 text-[13px] text-white placeholder:text-white/35 outline-none focus:border-[#22d3ee]/60" />
+            className="w-full rounded-xl border border-white/80 bg-white/55 py-2 pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-soft/60 outline-none backdrop-blur focus:border-[#22d3ee] focus:ring-4 focus:ring-[#22d3ee]/15" />
         </label>
       )}
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-0.5">
-          {!collapsed ? <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/30">{g.title}</div> : <div className="mx-auto mb-1 h-px w-6 bg-white/10" />}
+          {!collapsed ? <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft/70">{g.title}</div> : <div className="mx-auto mb-1 h-px w-6 bg-[#0e7490]/15" />}
           {g.items.map((item) => {
             const { to, label, icon: Icon } = item
             const target = 'trip' in item && item.trip && lastTripId ? `${to}/${lastTripId}` : to
@@ -39,11 +39,11 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
             return (
               <NavLink key={to} to={target} end={'end' in item ? item.end : false} onClick={onNavigate} aria-current={active ? 'page' : undefined}
                 title={collapsed ? label : item.hint}
-                className={`relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-[13.5px] font-medium transition ${collapsed ? 'justify-center' : ''} ${active ? 'text-white' : 'text-white/55 hover:bg-white/[0.05] hover:text-white'}`}>
+                className={`relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-[13.5px] font-medium transition ${collapsed ? 'justify-center' : ''} ${active ? 'text-[#03121a] font-semibold' : 'text-ink-soft hover:bg-white/60 hover:text-ink'}`}>
                 {active && (
-                  <motion.span layoutId={layoutId} className="absolute inset-0 rounded-xl border border-[#67e8f9]/25 bg-gradient-to-r from-[#22d3ee]/25 via-[#0ea5e9]/15 to-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  <motion.span layoutId={layoutId} className="absolute inset-0 rounded-xl border border-white bg-gradient-to-r from-[#22d3ee]/35 via-white/70 to-white/60 shadow-[0_8px_20px_-12px_rgba(8,145,178,0.6),inset_0_1px_0_white]"
                     transition={{ type: 'spring', stiffness: 400, damping: 34 }}>
-                    <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#67e8f9] shadow-[0_0_12px_#22d3ee]" />
+                    <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#0891b2] shadow-[0_0_10px_#22d3ee]" />
                   </motion.span>
                 )}
                 <Icon size={17} strokeWidth={2} aria-hidden className="relative shrink-0" />
@@ -53,17 +53,17 @@ function Nav({ onNavigate, layoutId, collapsed }: { onNavigate?: () => void; lay
           })}
         </div>
       ))}
-      {!groups.length && <div className="px-3 text-[12px] text-white/40">No feature matches “{q}”.</div>}
+      {!groups.length && <div className="px-3 text-[12px] text-ink-soft">No feature matches “{q}”.</div>}
     </nav>
   )
 }
 
 function DataSources() {
   const { config, configError } = useApp()
-  if (configError) return <div className="rounded-xl bg-[#dc3c3d]/15 p-2.5 text-xs text-white/80">API unreachable: {configError}</div>
+  if (configError) return <div className="rounded-xl bg-[#dc3c3d]/15 p-2.5 text-xs text-[#8f1b1c]">API unreachable: {configError}</div>
   if (!config) return null
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 backdrop-blur" title="Data sources in use">
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/80 bg-white/50 px-3 py-2 backdrop-blur" title="Data sources in use">
       <span className="relative flex h-1.5 w-1.5 shrink-0"><span className="absolute inset-0 rounded-full bg-[#3fd8c0] animate-ping-soft" /><span className="relative h-1.5 w-1.5 rounded-full bg-[#3fd8c0]" /></span>
       <SourceBadge demo={config.routing.is_demo} label={config.routing.is_demo ? 'Demo' : 'Mapbox'} />
       <SourceBadge demo={false} label="Open-Meteo" />
@@ -75,9 +75,9 @@ function SidebarBody({ onNavigate, layoutId, collapsed }: { onNavigate?: () => v
   return (
     <>
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#0ea5e9]/25 blur-[90px]" />
-        <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-[#06b6d4]/20 blur-[90px]" />
-        <WeatherField theme="dark" density={0.35} className="opacity-60" />
+        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#22d3ee]/30 blur-[90px] animate-drift-a" />
+        <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-[#2dd4bf]/22 blur-[90px] animate-drift-c" />
+        <WeatherField theme="light" density={0.3} />
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col gap-4">
         <Link to="/app/plan" onClick={onNavigate} title="New analysis"
@@ -122,29 +122,29 @@ export default function AppLayout() {
         <WeatherField theme="light" density={0.35} />
       </div>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden bg-[#03121a]/95 px-3 py-5 backdrop-blur-xl transition-[width] duration-300 lg:flex" style={{ width: W }}>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-white/80 bg-gradient-to-b from-[#e3f6fb]/80 via-white/55 to-[#e6f7f6]/75 px-3 py-5 shadow-[8px_0_40px_-20px_rgba(8,60,90,0.35)] backdrop-blur-2xl transition-[width] duration-300 lg:flex" style={{ width: W }}>
         <div className={`relative mb-4 flex items-center ${collapsed ? 'justify-center' : 'justify-between px-2'}`}>
-          <Link to="/" aria-label="WeatherRoute home">{collapsed ? <Logo light className="[&>span:last-child]:hidden" /> : <Logo light />}</Link>
+          <Link to="/" aria-label="WeatherRoute home">{collapsed ? <Logo className="[&>span:last-child]:hidden" /> : <Logo />}</Link>
         </div>
         <SidebarBody layoutId="nav-active" collapsed={collapsed} />
         <button onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="relative mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-[12px] text-white/55 hover:bg-white/5 hover:text-white">
+          className="relative mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/80 bg-white/40 py-2 text-[12px] text-ink-soft hover:bg-white/70 hover:text-ink">
           {collapsed ? <ChevronsRight size={16} /> : <><ChevronsLeft size={16} /> Collapse</>}
         </button>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-[#03121a] px-4 py-3 lg:hidden">
-        <Link to="/"><Logo light /></Link>
-        <button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded-lg p-2 text-white"><Menu /></button>
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/80 bg-white/60 px-4 py-3 backdrop-blur-2xl lg:hidden">
+        <Link to="/"><Logo /></Link>
+        <button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded-lg p-2 text-ink"><Menu /></button>
       </header>
       <AnimatePresence>
         {open && (
           <motion.div className="fixed inset-0 z-40 bg-navy-950/50 backdrop-blur-sm lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
             exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
             <motion.aside initial={{ x: -290 }} animate={{ x: 0 }} exit={{ x: -290 }} transition={{ type: 'tween', duration: 0.22 }}
-              className="relative flex h-full w-[284px] flex-col bg-[#03121a] px-3 py-5" onClick={(e) => e.stopPropagation()}>
-              <div className="relative mb-5 flex items-center justify-between px-2"><Logo light />
-                <button aria-label="Close menu" onClick={() => setOpen(false)} className="text-white/70"><X /></button></div>
+              className="relative flex h-full w-[284px] flex-col bg-gradient-to-b from-[#e3f6fb] via-[#f4fbfd] to-[#e6f7f6] px-3 py-5" onClick={(e) => e.stopPropagation()}>
+              <div className="relative mb-5 flex items-center justify-between px-2"><Logo />
+                <button aria-label="Close menu" onClick={() => setOpen(false)} className="text-ink-soft"><X /></button></div>
               <SidebarBody onNavigate={() => setOpen(false)} layoutId="nav-active-m" />
             </motion.aside>
           </motion.div>
