@@ -151,6 +151,33 @@ def test_agent_loop_reports_refusal_and_caps_rounds(monkeypatch):
     assert any(e["type"] == "error" and "2 tool rounds" in e["message"] for e in events)
 
 
+class ErrorClient:
+    """Raises the given Claude API status error on the first call."""
+
+    def __init__(self, status, message):
+        import anthropic
+        body = {"type": "error", "error": {"type": "invalid_request_error", "message": message}}
+        self.exc = anthropic.APIStatusError.__new__(anthropic.APIStatusError)
+        Exception.__init__(self.exc, message)
+        self.exc.status_code, self.exc.body, self.exc.message = status, body, message
+        self.beta = NS(messages=NS(stream=self._stream))
+
+    def _stream(self, **kwargs):
+        raise self.exc
+
+
+@pytest.mark.parametrize("status,message,code,expect", [
+    (400, "Your credit balance is too low to access the Anthropic API.", "ai_billing", "no credit left"),
+    (529, "Overloaded", "ai_overloaded", "overloaded"),
+    (400, "max_tokens: too large", "ai_api", "Claude API error (400): max_tokens: too large."),
+    (500, "Internal server error", "ai_api", "Please try again."),
+])
+def test_agent_loop_explains_api_errors(status, message, code, expect):
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "hi"}], {}, client=ErrorClient(status, message)))
+    assert events[-1]["type"] == "error" and events[-1]["code"] == code
+    assert expect in events[-1]["message"]
+
+
 # ---------------------------------------------------------------- HTTP
 def test_status_and_not_configured(settings):
     settings.ANTHROPIC_API_KEY = ""

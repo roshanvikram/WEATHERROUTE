@@ -27,12 +27,10 @@ export function buildDepartureWindow(route: Route): { rows: Row[]; cols: number 
   const binOf = (miles: number) => Math.min(cols - 1, Math.floor((miles / total) * cols))
   const rows: Row[] = DELAYS.map((delay) => {
     const cells: Cell[] = Array.from({ length: cols }, (_, i) => ({ level: null, from: (i * total) / cols, to: ((i + 1) * total) / cols }))
-    const seen = new Array(cols).fill(false)
     let missing = false
     for (const cp of cps) {
       const s = cp.hourly_series
       const b = binOf(cp.distance_miles)
-      seen[b] = true
       if (!s?.length) { missing = true; continue }
       const t0 = Date.parse(s[0].t)
       const idx = Math.ceil((Date.parse(cp.eta) - t0) / HOUR + delay - 1e-9)
@@ -41,8 +39,10 @@ export function buildDepartureWindow(route: Route): { rows: Row[]; cols: number 
       cells[b].level = Math.max(cells[b].level ?? 0, lvl)
     }
     // Bins with no checkpoint inherit nothing: they stay "no data" rather than being invented.
+    // They are a layout gap (two checkpoints fell into one mile column), not a missing forecast, so they do
+    // not make the row incomplete: completeness depends only on every checkpoint having a forecast hour.
     const worst = cells.reduce<number | null>((m, c) => (c.level == null ? m : Math.max(m ?? 0, c.level)), null)
-    return { delay, cells, worst, missing: missing || seen.some((v) => !v) }
+    return { delay, cells, worst, missing }
   })
   return { rows, cols }
 }

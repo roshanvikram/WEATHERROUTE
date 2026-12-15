@@ -136,6 +136,30 @@ def _event(kind: str, **data) -> dict:
     return {"type": kind, **data}
 
 
+def _api_error_message(exc: Exception) -> str:
+    """The human-readable reason Claude gave for an error response, if any."""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict) and isinstance(err.get("message"), str):
+            return err["message"].strip()
+    return ""
+
+
+def _api_status_event(status: int, detail: str) -> dict:
+    """Turn a Claude error response into an event that says what is wrong and whether retrying can help."""
+    low = detail.lower()
+    if "credit balance" in low or "billing" in low:
+        return _event("error", code="ai_billing",
+                      message="The Claude API account has no credit left. Add credits in the Anthropic Console "
+                              "(Plans & Billing), then try again.")
+    if status == 529 or "overloaded" in low:
+        return _event("error", code="ai_overloaded", message="Claude is overloaded right now. Try again in a minute.")
+    reason = f": {detail[:300]}" if detail else ""
+    hint = " Please try again." if status >= 500 else ""
+    return _event("error", code="ai_api", message=f"Claude API error ({status}){reason}.{hint}".replace("..", "."))
+
+
 def _summarize(name: str, ok: bool, result: dict) -> str:
     if not ok:
         return result.get("error", "failed")
@@ -202,8 +226,9 @@ def run_agent(agent: Agent, messages: list[dict], ctx: dict, *, client=None) -> 
             yield _event("error", code="ai_rate_limited", message="Claude is rate-limited right now. Try again in a minute.")
             return
         except anthropic.APIStatusError as exc:
-            logger.warning("claude api status=%s", exc.status_code)
-            yield _event("error", code="ai_api", message=f"Claude API error ({exc.status_code}). Please try again.")
+            detail = _api_error_message(exc)
+            logger.warning("claude api status=%s message=%s", exc.status_code, detail)
+            yield _api_status_event(exc.status_code, detail)
             return
         except anthropic.APIConnectionError:
             yield _event("error", code="ai_unreachable", message="Could not reach the Claude API. Check the network.")
