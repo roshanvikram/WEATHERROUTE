@@ -119,6 +119,17 @@ MAPBOX_API_BASE = os.getenv("MAPBOX_API_BASE", "https://api.mapbox.com")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_AUTH_TOKEN = os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip()
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5").strip()
+# Groq (OpenAI-compatible) — optional alternative provider for the same agents.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+# Used when GROQ_MODEL is rate-limited (each Groq model has its own per-minute budget). Empty to disable.
+GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b").strip()
+# Max size of one Groq request in characters (system prompt + tools + conversation). The free plan allows
+# 8,000 tokens per minute and this JSON runs ~2 characters per token; raise it on a paid plan. 0 = no limit.
+GROQ_REQUEST_CHAR_BUDGET = int(os.getenv("GROQ_REQUEST_CHAR_BUDGET", "11000"))
+GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
+# anthropic | groq. Empty: use whichever key is set (Claude first).
+AI_PROVIDER = os.getenv("AI_PROVIDER", "").strip().lower()
 OPEN_METEO_BASE_URL = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
 OPEN_METEO_GEOCODING_URL = os.getenv("OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search")
 # Place search without a Mapbox token: "open-meteo" (worldwide) or "builtin" (offline list of US cities)

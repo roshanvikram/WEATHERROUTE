@@ -146,7 +146,7 @@ export interface DlDayStats { max_wind_mph: number; max_gust_mph: number; rain_i
 // ---------------- Claude agents
 export type AgentScope = 'chat' | 'trip' | 'point' | 'text'
 export interface AgentInfo { key: string; title: string; summary: string; scope: AgentScope; starter: string; tools: string[] }
-export interface AiStatus { configured: boolean; model: string; agents: AgentInfo[] }
+export interface AiStatus { configured: boolean; model: string; provider?: 'anthropic' | 'groq' | null; agents: AgentInfo[] }
 export type AgentEvent =
   | { type: 'text'; text: string }
   | { type: 'thinking' }

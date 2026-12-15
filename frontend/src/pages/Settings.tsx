@@ -112,7 +112,7 @@ export default function Settings() {
               <div className="flex items-center justify-between px-5 py-3"><dt>Forecast horizon</dt><dd className="text-ink-soft">{config.weather.forecast_days} days · until {new Date(config.weather.horizon_end).toLocaleString()}</dd></div>
               <div className="flex items-center justify-between px-5 py-3"><dt>Map tiles</dt><dd className="text-ink-soft">{config.map.mapbox_public_token ? 'Mapbox' : 'OpenStreetMap (no Mapbox token)'}</dd></div>
               <div className="flex items-center justify-between px-5 py-3"><dt className="flex items-center gap-1.5"><BrainCircuit size={14} /> Deep learning</dt><dd className="text-ink-soft">Trained on demand on live Open-Meteo (past 92 days)</dd></div>
-              <div className="flex items-center justify-between px-5 py-3"><dt className="flex items-center gap-1.5"><Bot size={14} /> AI agents (Claude)</dt><dd className="flex items-center gap-2"><span className="text-ink-soft">{ai?.model ?? '—'}</span>
+              <div className="flex items-center justify-between px-5 py-3"><dt className="flex items-center gap-1.5"><Bot size={14} /> AI agents{ai?.provider ? ` (${ai.provider === 'groq' ? 'Groq' : 'Claude'})` : ''}</dt><dd className="flex items-center gap-2"><span className="text-ink-soft">{ai?.model ?? '—'}</span>
                 {ai && (ai.configured ? <span className="rounded-full bg-[#e6faf6] px-2.5 py-1 text-xs font-semibold text-[#0f766e]">Connected</span> : <span className="rounded-full bg-[#fff6dd] px-2.5 py-1 text-xs font-semibold text-[#8a5a00]">No API key</span>)}</dd></div>
             </dl>
           ) : <div className="p-5"><div className="skeleton h-32" /></div>}

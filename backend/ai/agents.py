@@ -109,8 +109,22 @@ AGENTS: dict[str, Agent] = {a.key: a for a in [
 ]}
 
 
+def provider() -> str | None:
+    """Which AI service runs the agents: AI_PROVIDER if set, else whichever key is configured (Claude first)."""
+    has = {"anthropic": bool(settings.ANTHROPIC_API_KEY or settings.ANTHROPIC_AUTH_TOKEN),
+           "groq": bool(settings.GROQ_API_KEY)}
+    chosen = settings.AI_PROVIDER
+    if chosen in has:
+        return chosen if has[chosen] else None
+    return next((name for name, ok in has.items() if ok), None)
+
+
 def configured() -> bool:
-    return bool(settings.ANTHROPIC_API_KEY or settings.ANTHROPIC_AUTH_TOKEN)
+    return provider() is not None
+
+
+def current_model() -> str:
+    return settings.GROQ_MODEL if provider() == "groq" else settings.ANTHROPIC_MODEL
 
 
 def get_client() -> anthropic.Anthropic:
@@ -178,8 +192,31 @@ def _summarize(name: str, ok: bool, result: dict) -> str:
     return "ok"
 
 
-def run_agent(agent: Agent, messages: list[dict], ctx: dict, *, client=None) -> Iterator[dict]:
+def _with_context(agent: Agent, messages: list[dict], ctx: dict) -> list[dict]:
+    convo = [dict(m) for m in messages]
+    convo[0] = {"role": "user", "content": f"<context>{context_note(agent, ctx)}</context>\n\n{convo[0]['content']}"}
+    return convo
+
+
+def _run_tools(tool_calls) -> Iterator[tuple[dict, tuple[str, bool, dict]]]:
+    """Run each (id, name, input) tool call; yield the events to stream and the (id, ok, result) to send back."""
+    for id_, name, args in tool_calls:
+        yield _event("tool_call", id=id_, name=name, input=args), None
+        ok, result = execute(name, args)
+        yield (_event("tool_result", id=id_, name=name, ok=ok, summary=_summarize(name, ok, result),
+                      trip_id=result.get("trip_id") if ok and isinstance(result, dict) else None),
+               (id_, ok, result))
+
+
+def run_agent(agent: Agent, messages: list[dict], ctx: dict, *, client=None, http=None) -> Iterator[dict]:
     """Stream one agent run as events: text, tool_call, tool_result, error, done."""
+    if client is None and (http is not None or provider() == "groq"):
+        yield from _run_groq(agent, messages, ctx, http=http)
+        return
+    yield from _run_anthropic(agent, messages, ctx, client=client)
+
+
+def _run_anthropic(agent: Agent, messages: list[dict], ctx: dict, *, client=None) -> Iterator[dict]:
     client = client or get_client()
     model = settings.ANTHROPIC_MODEL
     convo = [dict(m) for m in messages]
@@ -263,3 +300,278 @@ def run_agent(agent: Agent, messages: list[dict], ctx: dict, *, client=None) -> 
     else:
         yield _event("error", message=f"Stopped after {MAX_TURNS} tool rounds.")
     yield _event("done", model=getattr(msg, "model", model), usage=usage)
+
+
+# ---------------------------------------------------------------- Groq (OpenAI-compatible chat completions)
+# Same effort as on Claude: at "low", gpt-oss misread the load rules (safety first, accuracy before tokens).
+GROQ_REASONING = {"low": "low", "medium": "medium", "high": "high"}
+GROQ_MAX_WAIT_SECONDS = 60   # a per-minute limit always resets within a minute; wait for it rather than fail
+
+
+def _groq_error_event(status: int, body: dict | None) -> dict:
+    err = (body or {}).get("error") if isinstance(body, dict) else None
+    detail = (err.get("message") if isinstance(err, dict) else "") or ""
+    if status == 401:
+        return _event("error", code="ai_auth", message="The Groq API key was rejected. Check GROQ_API_KEY.")
+    if status == 404:
+        return _event("error", code="ai_model", message=f"Model {settings.GROQ_MODEL!r} is not available for this Groq key.")
+    if status == 413 or "too large" in detail.lower():
+        return _event("error", code="ai_too_large",
+                      message="This request is too large for the Groq plan's per-minute token limit. "
+                              "Ask about one route or a shorter trip, or try again in a minute.")
+    if status == 429:
+        if "per day" in detail.lower():
+            return _event("error", code="ai_daily_limit",
+                          message="The Groq plan's daily request limit is used up. It resets within 24 hours; "
+                                  "a paid Groq plan or a Claude key removes the limit.")
+        return _event("error", code="ai_rate_limited", message="Groq is rate-limited right now. Try again in a minute.")
+    reason = f": {detail[:300]}" if detail else ""
+    hint = " Please try again." if status >= 500 else ""
+    return _event("error", code="ai_api", message=f"Groq API error ({status}){reason}.{hint}".replace("..", "."))
+
+
+def _retry_after(headers) -> float | None:
+    """Seconds Groq asks us to wait, from Retry-After or the token-reset header ("7.5s", "1m2s", "690ms")."""
+    for name in ("retry-after", "x-ratelimit-reset-tokens"):
+        raw = (headers or {}).get(name)
+        if not raw:
+            continue
+        try:
+            return float(raw)
+        except ValueError:
+            pass
+        total, num = 0.0, ""
+        for i, ch in enumerate(raw):
+            if ch.isdigit() or ch == ".":
+                num += ch
+                continue
+            unit = "ms" if raw[i:i + 2] == "ms" else ch
+            if num:
+                total += float(num) * {"h": 3600, "m": 60, "s": 1, "ms": 0.001}.get(unit, 0)
+            num = ""
+            if unit == "ms":
+                continue
+        return total or None
+    return None
+
+
+def _groq_models() -> list[str]:
+    models = [settings.GROQ_MODEL]
+    if settings.GROQ_FALLBACK_MODEL and settings.GROQ_FALLBACK_MODEL not in models:
+        models.append(settings.GROQ_FALLBACK_MODEL)   # each model has its own rate-limit budget
+    return models
+
+
+def _groq_stream(http, payload: dict):
+    """POST a streaming chat completion; yield each decoded chunk. Raises _GroqHTTPError on a non-200."""
+    resp = http.post(f"{settings.GROQ_BASE_URL.rstrip('/')}/chat/completions", json=payload, stream=True,
+                     headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"}, timeout=(10, 180))
+    with resp:
+        if resp.status_code != 200:
+            try:
+                body = resp.json()
+            except ValueError:
+                body = None
+            raise _GroqHTTPError(resp.status_code, body, getattr(resp, "headers", None))
+        for line in resp.iter_lines():
+            # SSE is UTF-8 by spec; requests would decode a charset-less text/* body as Latin-1.
+            raw = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
+            if not raw or not raw.startswith("data:"):
+                continue
+            data = raw[5:].strip()
+            if data == "[DONE]":
+                return
+            try:
+                yield json.loads(data)
+            except ValueError:
+                continue
+
+
+class _GroqHTTPError(Exception):
+    def __init__(self, status: int, body, headers=None):
+        super().__init__(status)
+        self.status, self.body, self.headers = status, body, headers or {}
+
+    @property
+    def detail(self) -> str:
+        err = self.body.get("error") if isinstance(self.body, dict) else None
+        return (err.get("message") if isinstance(err, dict) else "") or ""
+
+    @property
+    def per_minute_limit(self) -> bool:
+        """A rate limit that resets within a minute (tokens or requests per minute), not the daily cap."""
+        d = self.detail.lower()
+        return (self.status == 429 or (self.status == 413 and "per minute" in d)) and "per day" not in d
+
+
+def _groq_turn(http, models: list[str], convo: list[dict], tools: list[dict], agent: Agent):
+    """Stream one completion. On a per-minute rate limit, try the next model; if every model is limited, wait
+    (at most GROQ_MAX_WAIT_SECONDS) for the soonest reset and go round once more. Yields {"_model": m} first,
+    {"_waiting": s} while waiting, then the stream's chunks."""
+    import time
+
+    waited = 0.0
+    while True:
+        soonest = None
+        last = None
+        for m in models:
+            payload = {"model": m, "messages": convo, "tools": tools, "stream": True, "max_completion_tokens": 8192}
+            if m.startswith("openai/gpt-oss"):
+                payload["reasoning_effort"] = GROQ_REASONING.get(agent.effort, "medium")
+            try:
+                stream = _groq_stream(http, payload)
+                first = next(stream, None)        # a rate limit is raised here, before any output
+            except _GroqHTTPError as exc:
+                if not exc.per_minute_limit:
+                    raise
+                last = exc
+                wait = _retry_after(exc.headers)
+                soonest = wait if soonest is None or (wait is not None and wait < soonest) else soonest
+                continue
+            yield {"_model": m}
+            if first is not None:
+                yield first
+                yield from stream
+            return
+        wait = soonest if soonest is not None else 10.0
+        if waited + wait > GROQ_MAX_WAIT_SECONDS:
+            raise last
+        yield {"_waiting": wait}
+        time.sleep(wait + 0.5)
+        waited += wait + 0.5
+
+
+def _run_groq(agent: Agent, messages: list[dict], ctx: dict, *, http=None) -> Iterator[dict]:
+    import requests
+
+    http = http or requests.Session()
+    models = _groq_models()
+    model = models[0]
+    convo = [{"role": "system", "content": system_prompt(agent)}, *_with_context(agent, messages, ctx)]
+    tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                               "parameters": t["input_schema"]}}
+             for t in tool_specs(list(agent.tools))]
+    usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0}
+    retries = 0
+    turn = 0
+    while turn < MAX_TURNS:
+        turn += 1
+        text_parts: list[str] = []
+        calls: dict[int, dict] = {}
+        finish = None
+        thinking = False
+        _fit_budget(convo, tools)
+        try:
+            for chunk in _groq_turn(http, models, convo, tools, agent):
+                if "_model" in chunk:
+                    model = chunk["_model"]
+                    continue
+                if "_waiting" in chunk:
+                    if not thinking:
+                        thinking = True
+                        yield _event("thinking")
+                    continue
+                u = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
+                if u:
+                    usage["input_tokens"] += u.get("prompt_tokens") or 0
+                    usage["output_tokens"] += u.get("completion_tokens") or 0
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    if delta.get("reasoning") and not thinking:
+                        thinking = True
+                        yield _event("thinking")
+                    if delta.get("content"):
+                        text_parts.append(delta["content"])
+                        yield _event("text", text=delta["content"])
+                    for tc in delta.get("tool_calls") or []:
+                        slot = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "arguments": ""})
+                        slot["id"] = tc.get("id") or slot["id"]
+                        fn = tc.get("function") or {}
+                        slot["name"] += fn.get("name") or ""
+                        slot["arguments"] += fn.get("arguments") or ""
+                    finish = choice.get("finish_reason") or finish
+        except _GroqHTTPError as exc:
+            err = (exc.body or {}).get("error") if isinstance(exc.body, dict) else None
+            if exc.status == 400 and isinstance(err, dict) and err.get("code") == "tool_use_failed" and retries < 2:
+                retries += 1           # the model wrote a malformed tool call: re-issue the turn
+                turn -= 1
+                continue
+            logger.warning("groq api status=%s body=%s", exc.status, str(exc.body)[:300])
+            if exc.per_minute_limit and exc.status == 413:
+                yield _event("error", code="ai_too_large",
+                             message="This request is bigger than the Groq plan's per-minute token limit. "
+                                     "Ask about a shorter trip or one route at a time.")
+            else:
+                yield _groq_error_event(exc.status, exc.body)
+            return
+        except requests.RequestException:
+            yield _event("error", code="ai_unreachable", message="Could not reach the Groq API. Check the network.")
+            return
+        retries = 0
+
+        tool_calls = [calls[i] for i in sorted(calls) if calls[i]["name"]]
+        assistant = {"role": "assistant", "content": "".join(text_parts) or None}
+        if tool_calls:
+            for i, c in enumerate(tool_calls):
+                c["id"] = c["id"] or f"call_{turn}_{i}"
+            assistant["tool_calls"] = [{"id": c["id"], "type": "function",
+                                        "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+                                       for c in tool_calls]
+        convo.append(assistant)
+        if not tool_calls:
+            if finish == "length":
+                yield _event("error", message="The answer was cut off at the length limit. Ask a narrower question.")
+                return
+            break
+        parsed = []
+        for c in tool_calls:
+            try:
+                args = json.loads(c["arguments"] or "{}")
+            except ValueError:
+                args = None    # execute() reports INVALID_JSON back to the model
+            parsed.append((c["id"], c["name"], args))
+        for ev, done in _run_tools(parsed):
+            yield ev
+            if done:
+                id_, _ok, result = done
+                convo.append({"role": "tool", "tool_call_id": id_,
+                              "content": _clip(json.dumps(result, default=str))})
+    else:
+        yield _event("error", message=f"Stopped after {MAX_TURNS} tool rounds.")
+    yield _event("done", model=model, usage=usage)
+
+
+GROQ_TOOL_RESULT_CHARS = 12_000   # ~3k tokens: leaves room in an 8k tokens-per-minute plan
+
+
+_CUT_NOTE = " …[cut to fit the Groq plan's token limit; call the tool again for a narrower view, e.g. one route_index]"
+_MIN_KEEP = 1200
+
+
+def _fit_budget(convo: list[dict], tools: list[dict]) -> None:
+    """Shrink tool results, oldest first, until the whole request fits settings.GROQ_REQUEST_CHAR_BUDGET.
+
+    Groq's free plan caps tokens per minute (8k), and one request over that cap can never succeed. Tool
+    results are the only part of the request that can grow without bound, so they give way first."""
+    budget = settings.GROQ_REQUEST_CHAR_BUDGET
+    if budget <= 0:
+        return
+    size = len(json.dumps(tools)) + sum(len(json.dumps(m, default=str)) for m in convo)
+    excess = size - budget
+    for m in convo:
+        if excess <= 0:
+            return
+        if m.get("role") != "tool" or not isinstance(m.get("content"), str):
+            continue
+        content = m["content"].removesuffix(_CUT_NOTE)
+        cut = min(len(content) - _MIN_KEEP, excess)
+        if cut > 0:
+            m["content"] = content[:len(content) - cut] + _CUT_NOTE
+            excess -= cut
+
+
+def _clip(text: str) -> str:
+    """Keep one tool result within Groq's per-request token budget; say so when it is cut."""
+    if len(text) <= GROQ_TOOL_RESULT_CHARS:
+        return text
+    return text[:GROQ_TOOL_RESULT_CHARS] + ' …[truncated: result too long; ask for a narrower view, e.g. one route]'

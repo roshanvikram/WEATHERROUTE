@@ -112,11 +112,11 @@ function AgentConsole({ agent, status, tripId }: { agent: AgentInfo; status: AiS
           <div className="flex flex-col gap-4 p-6 md:flex-row md:items-start">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#0891b2] to-[#6366f1] text-white"><KeyRound size={22} /></div>
             <div className="flex-1">
-              <h3 className="text-lg font-bold">Connect Claude to turn on the AI agents</h3>
-              <p className="mt-1 text-sm text-ink-soft">The agents call the Claude API, so they need an Anthropic API key on the server. Nothing is simulated — until a key is set, this page stays off.</p>
+              <h3 className="text-lg font-bold">Connect an AI provider to turn on the agents</h3>
+              <p className="mt-1 text-sm text-ink-soft">The agents call Claude (Anthropic) or Groq, so they need an API key for one of them on the server. Nothing is simulated — until a key is set, this page stays off.</p>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
-                <li>Create a key at <b>console.anthropic.com</b> → API keys.</li>
-                <li>Add <code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">ANTHROPIC_API_KEY=sk-ant-…</code> to <code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">backend/.env</code>.</li>
+                <li>Create a key at <b>console.anthropic.com</b> or <b>console.groq.com</b> → API keys.</li>
+                <li>Add <code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">ANTHROPIC_API_KEY=sk-ant-…</code> or <code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">GROQ_API_KEY=gsk_…</code> to <code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">backend/.env</code>.</li>
                 <li>Restart the backend (<code className="rounded bg-navy-100 px-1.5 py-0.5 text-[12px]">python manage.py runserver</code>) and reload this page.</li>
               </ol>
             </div>

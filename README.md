@@ -77,11 +77,18 @@ cd backend && cp .env.example .env && sed -i 's/DJANGO_DEBUG=false/DJANGO_DEBUG=
 cd backend && .venv/bin/python manage.py migrate && .venv/bin/python manage.py createcachetable
 ```
 
-To turn on the AI agents, put your Anthropic API key in `backend/.env` (create one at console.anthropic.com):
+To turn on the AI agents, put an Anthropic API key (console.anthropic.com) or a Groq API key
+(console.groq.com) in `backend/.env`:
 
 ```bash
 echo "ANTHROPIC_API_KEY=sk-ant-your-key" >> backend/.env
 ```
+
+```bash
+echo "GROQ_API_KEY=gsk_your-key" >> backend/.env
+```
+
+With both keys set, Claude is used unless `AI_PROVIDER=groq`.
 
 ```bash
 cd backend && .venv/bin/python manage.py runserver 8000
@@ -120,7 +127,7 @@ full API against PostgreSQL.
 | Map | Mapbox GL JS (`MAPBOX_PUBLIC_TOKEN`) | MapLibre GL + OpenStreetMap tiles, labelled “Demo basemap” |
 | Weather | **Always live** Open-Meteo forecast | **Always live** Open-Meteo forecast — weather is never simulated |
 | Deep learning | Always live — trained on Open-Meteo's past 92 days for the chosen place | Same (needs no key) |
-| AI agents | Claude (`ANTHROPIC_API_KEY`, model `ANTHROPIC_MODEL`, default `claude-opus-5-5`) | **Off**: the agent pages explain how to connect a key; nothing is simulated |
+| AI agents | Claude (`ANTHROPIC_API_KEY`, model `ANTHROPIC_MODEL`, default `claude-opus-5-5`) or Groq (`GROQ_API_KEY`, model `GROQ_MODEL`, default `openai/gpt-oss-120b`) | **Off**: the agent pages explain how to connect a key; nothing is simulated |
 
 Set `MAPBOX_ACCESS_TOKEN` (server, for Directions/Geocoding) and `MAPBOX_PUBLIC_TOKEN`
 (a public `pk.` token for the browser map) in `backend/.env` to switch to live routing.
@@ -182,7 +189,7 @@ only open the signed-in user's trips. Settings → Account renames you, changes 
 other devices) and signs out. If `npm run dev` ever fails with “Failed to resolve import” after a
 `git pull`, the new `predev` check installs the missing packages automatically.
 
-## AI agents (Claude)
+## AI agents (Claude or Groq)
 
 Ten agents share one streaming tool-use loop (`backend/ai/agents.py`). The tools (`backend/ai/tools.py`)
 run real code: geocoding, full trip analysis, live point forecasts, the risk engine, load sensitivity,
@@ -191,6 +198,13 @@ binding: every figure must come from a tool result, rule-engine levels are quote
 route is never recommended. Responses stream to the browser over Server-Sent Events
 (`POST /api/ai/agents/<key>/run/`). Requests use `claude-opus-5-5` with the server-side refusal fallback
 (`fallbacks: "default"`), prompt caching on the system prompt, and at most 10 tool rounds.
+
+**Groq.** With `GROQ_API_KEY` (and `AI_PROVIDER=groq`, or no Claude key) the same agents, prompts and tools
+run on Groq's OpenAI-compatible API (`openai/gpt-oss-120b` by default). Groq's free plan allows about
+8,000 tokens per minute and 100 requests per day **per model**, and one agent run takes 2–5 requests. To fit,
+the agents trim older tool results so each request stays under `GROQ_REQUEST_CHAR_BUDGET` (raise it on a paid plan), switch to `GROQ_FALLBACK_MODEL` when the
+main model is rate-limited, and wait up to 60 s for a per-minute limit to reset before reporting it. When the
+daily limit is used up, the agent says so plainly.
 
 ## The bundled dataset (no longer used by the app)
 

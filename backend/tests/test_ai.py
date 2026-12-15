@@ -209,3 +209,180 @@ def test_run_streams_sse(settings, monkeypatch):
     events = [json.loads(line[6:]) for line in b"".join(r.streaming_content).decode().split("\n\n") if line]
     assert [e["type"] for e in events] == ["tool_call", "tool_result", "text", "done"]
     assert events[1]["ok"] is True
+
+
+# ---------------------------------------------------------------- Groq provider
+class FakeGroqResponse:
+    def __init__(self, status, chunks=(), body=None, headers=None):
+        self.status_code, self.chunks, self.body, self.headers = status, list(chunks), body, headers or {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def json(self):
+        return self.body
+
+    def iter_lines(self):
+        for c in self.chunks:  # raw UTF-8 bytes, as requests yields them
+            yield ("data: " + json.dumps(c, ensure_ascii=False)).encode("utf-8")
+            yield b""
+        yield b"data: [DONE]"
+
+
+class FakeGroq:
+    """A scripted stand-in for requests.Session against Groq's streaming chat completions."""
+
+    def __init__(self, responses_):
+        self.responses, self.requests = list(responses_), []
+
+    def post(self, url, json=None, **kw):
+        self.requests.append({"url": url, "json": {**json, "messages": list(json["messages"])}, **kw})
+        return self.responses.pop(0)
+
+
+def g_text(*parts):
+    return FakeGroqResponse(200, [{"choices": [{"delta": {"content": p}}]} for p in parts]
+                            + [{"choices": [{"delta": {}, "finish_reason": "stop"}],
+                                "x_groq": {"usage": {"prompt_tokens": 50, "completion_tokens": 7}}}])
+
+
+def g_tool(name, args, id_="call_1"):
+    raw = json.dumps(args)
+    return FakeGroqResponse(200, [
+        {"choices": [{"delta": {"reasoning": "thinking about it"}}]},
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": id_, "function": {"name": name, "arguments": raw[:5]}}]}}]},
+        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": raw[5:]}}]}}]},
+        {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]}])
+
+
+@pytest.fixture
+def groq(settings):
+    settings.GROQ_API_KEY = "gsk-test"
+    settings.ANTHROPIC_API_KEY = settings.ANTHROPIC_AUTH_TOKEN = ""
+    settings.GROQ_MODEL = "openai/gpt-oss-120b"
+    settings.GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
+    return settings
+
+
+def test_provider_selection(settings):
+    settings.ANTHROPIC_API_KEY, settings.GROQ_API_KEY, settings.AI_PROVIDER = "sk", "gsk", ""
+    assert agents_mod.provider() == "anthropic"
+    settings.AI_PROVIDER = "groq"
+    assert agents_mod.provider() == "groq" and agents_mod.current_model() == settings.GROQ_MODEL
+    settings.GROQ_API_KEY = ""
+    assert agents_mod.provider() is None and not agents_mod.configured()
+    settings.AI_PROVIDER = ""
+    assert agents_mod.provider() == "anthropic"
+
+
+def test_groq_loop_streams_text_runs_tools_and_answers(groq):
+    http = FakeGroq([g_tool("get_thresholds", {}), g_text("Wind over ", "45 mph is **NO TRAVEL**.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "rules?"}], {}, http=http))
+    kinds = [e["type"] for e in events]
+    assert kinds[:3] == ["thinking", "tool_call", "tool_result"] and kinds[-1] == "done"
+    assert events[2]["ok"] is True
+    assert "".join(e["text"] for e in events if e["type"] == "text") == "Wind over 45 mph is **NO TRAVEL**."
+    assert events[-1]["usage"]["input_tokens"] == 50
+    first, second = http.requests
+    assert first["json"]["model"] == "openai/gpt-oss-120b" and first["json"]["reasoning_effort"] == "medium"
+    assert first["headers"]["Authorization"] == "Bearer gsk-test"
+    assert first["json"]["messages"][0]["role"] == "system" and "NO TRAVEL" in first["json"]["messages"][0]["content"]
+    assert {t["function"]["name"] for t in first["json"]["tools"]} == set(AGENTS["policy"].tools)
+    assistant, tool_msg = second["json"]["messages"][-2:]
+    assert assistant["tool_calls"][0]["function"] == {"name": "get_thresholds", "arguments": "{}"}
+    assert tool_msg["role"] == "tool" and tool_msg["tool_call_id"] == "call_1" and "wind" in tool_msg["content"].lower()
+
+
+def test_groq_bad_tool_arguments_go_back_to_the_model(groq):
+    bad = FakeGroqResponse(200, [{"choices": [{"delta": {"tool_calls": [
+        {"index": 0, "id": "c1", "function": {"name": "evaluate_risk", "arguments": "{not json"}}]}}]}])
+    http = FakeGroq([bad, g_text("Sorry.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert next(e for e in events if e["type"] == "tool_result")["ok"] is False
+    assert "INVALID_JSON" in http.requests[1]["json"]["messages"][-1]["content"]
+
+
+def test_groq_retries_a_failed_tool_call_then_reports_errors(groq, monkeypatch):
+    groq.GROQ_FALLBACK_MODEL = ""
+    monkeypatch.setattr(agents_mod, "GROQ_MAX_WAIT_SECONDS", 0)
+    failed = FakeGroqResponse(400, body={"error": {"code": "tool_use_failed", "message": "Failed to call a function"}})
+    http = FakeGroq([failed, g_text("ok")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert events[-1]["type"] == "done" and len(http.requests) == 2
+
+    for status, body, code in [(401, {"error": {"message": "Invalid API Key"}}, "ai_auth"),
+                               (429, {"error": {"message": "Rate limit reached"}}, "ai_rate_limited"),
+                               (429, {"error": {"message": "Rate limit reached on requests per day (RPD)"}},
+                                "ai_daily_limit"),
+                               (413, {"error": {"message": "Request too large"}}, "ai_too_large"),
+                               (500, None, "ai_api")]:
+        events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {},
+                                http=FakeGroq([FakeGroqResponse(status, body=body)])))
+        assert events[-1]["type"] == "error" and events[-1]["code"] == code
+
+
+def test_groq_status_and_sse_endpoint(groq, monkeypatch):
+    s = APIClient().get("/api/ai/status/").json()
+    assert s["configured"] is True and s["provider"] == "groq" and s["model"] == "openai/gpt-oss-120b"
+    import requests
+    monkeypatch.setattr(requests, "Session", lambda: FakeGroq([g_text("Hello from Groq.")]))
+    r = APIClient().post("/api/ai/agents/policy/run/", {"message": "hi"}, format="json")
+    events = [json.loads(x[6:]) for x in b"".join(r.streaming_content).decode().split("\n\n") if x]
+    assert events[0] == {"type": "text", "text": "Hello from Groq."} and events[-1]["type"] == "done"
+
+
+def test_groq_decodes_utf8_text(groq):
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {},
+                            http=FakeGroq([g_text("40\u202f000 lb — 32 °F")])))
+    assert events[0]["text"] == "40\u202f000 lb — 32 °F"
+
+
+def test_groq_falls_back_to_second_model_when_first_is_rate_limited(groq):
+    limited = FakeGroqResponse(429, body={"error": {"message": "Rate limit reached on tokens per minute (TPM)"}},
+                               headers={"retry-after": "40"})
+    http = FakeGroq([limited, g_text("From the fallback.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert [r["json"]["model"] for r in http.requests] == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    assert events[-1] == {**events[-1], "type": "done", "model": "openai/gpt-oss-20b"}
+
+
+def test_groq_waits_for_a_short_per_minute_reset(groq, monkeypatch):
+    slept = []
+    monkeypatch.setattr("time.sleep", slept.append)
+    limited = lambda: FakeGroqResponse(429, body={"error": {"message": "tokens per minute"}},  # noqa: E731
+                                       headers={"retry-after": "3"})
+    http = FakeGroq([limited(), limited(), g_text("After the wait.")])
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {}, http=http))
+    assert slept == [3.5] and events[0]["type"] == "thinking" and events[-1]["type"] == "done"
+
+    # a long reset is not waited for
+    long_ = lambda: FakeGroqResponse(429, body={"error": {"message": "tokens per minute"}},  # noqa: E731
+                                     headers={"retry-after": "90"})
+    events = list(run_agent(AGENTS["policy"], [{"role": "user", "content": "x"}], {},
+                            http=FakeGroq([long_(), long_()])))
+    assert events[-1]["code"] == "ai_rate_limited" and slept == [3.5]
+
+
+@pytest.mark.parametrize("raw,secs", [("7", 7.0), ("7.5s", 7.5), ("1m2s", 62.0), ("690ms", 0.69), ("1h", 3600.0)])
+def test_retry_after_parsing(raw, secs):
+    assert agents_mod._retry_after({"retry-after": raw}) == pytest.approx(secs)
+
+
+def test_groq_requests_are_trimmed_to_the_budget(groq):
+    groq.GROQ_REQUEST_CHAR_BUDGET = 9000
+    convo = [{"role": "system", "content": "s" * 500}, {"role": "user", "content": "q"},
+             {"role": "assistant", "content": None, "tool_calls": []},
+             {"role": "tool", "tool_call_id": "a", "content": "A" * 6000},
+             {"role": "tool", "tool_call_id": "b", "content": "B" * 6000}]
+    agents_mod._fit_budget(convo, [])
+    size = sum(len(json.dumps(m)) for m in convo)
+    assert size <= 9000 + len(agents_mod._CUT_NOTE) * 2
+    assert convo[3]["content"].endswith(agents_mod._CUT_NOTE) and len(convo[3]["content"]) < 6000   # oldest cut first
+    assert convo[1]["content"] == "q" and convo[0]["content"] == "s" * 500                       # prompts never cut
+    groq.GROQ_REQUEST_CHAR_BUDGET = 0
+    untouched = [{"role": "tool", "content": "C" * 50000}]
+    agents_mod._fit_budget(untouched, [])
+    assert untouched[0]["content"] == "C" * 50000

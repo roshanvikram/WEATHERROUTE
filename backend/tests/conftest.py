@@ -6,6 +6,8 @@ from django.core.cache import cache
 def _isolated_settings(settings):
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     settings.MAPBOX_ACCESS_TOKEN = ""
+    settings.GROQ_API_KEY = ""   # tests never call a real AI service
+    settings.AI_PROVIDER = ""
     settings.FORCE_DEMO_ROUTING = False
     settings.GEOCODER = "builtin"  # tests never hit the live geocoder unless they opt in
     settings.HTTP_MAX_RETRIES = 0

@@ -111,9 +111,11 @@ Features with nothing to learn return `status: "single_class"` and a note.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/ai/status/` | `configured` (whether a Claude key is set), `model`, and the ten agents (`key`, `title`, `scope`, `tools`) |
+| GET | `/api/ai/status/` | `configured` (whether a Claude or Groq key is set), `provider` (`anthropic` / `groq` / null), `model`, and the ten agents (`key`, `title`, `scope`, `tools`) |
 | POST | `/api/ai/agents/<key>/run/` | Run an agent. Body: `messages[]` (`role`, `content`) or `message`; `trip_id` for trip agents; `latitude`, `longitude`, `load_lbs` for the DL analyst. Returns `text/event-stream`. |
 
 Stream events (one JSON object per `data:` line): `text {text}`, `thinking`, `tool_call {id, name, input}`,
 `tool_result {id, name, ok, summary, trip_id}`, `error {code, message}`, `done {model, usage}`.
+Error codes include `ai_auth`, `ai_model`, `ai_billing`, `ai_rate_limited`, `ai_daily_limit`, `ai_too_large`,
+`ai_overloaded`, `ai_unreachable` and `ai_api`.
 Without a key the endpoint answers `503 ai_not_configured`.

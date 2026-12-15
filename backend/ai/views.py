@@ -5,7 +5,6 @@ POST /api/ai/agents/<key>/run/    run an agent; the response is a Server-Sent Ev
 """
 import json
 
-from django.conf import settings
 from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
@@ -14,7 +13,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from accounts.auth import user_from_request, visible_trips
 
-from .agents import AGENTS, configured, run_agent
+from .agents import AGENTS, configured, current_model, provider, run_agent
 from .tools import ACTING_USER
 
 MAX_MESSAGES = 30
@@ -28,7 +27,7 @@ def _err(status, code, message):
 @require_GET
 def status(request):
     return JsonResponse({
-        "configured": configured(), "model": settings.ANTHROPIC_MODEL,
+        "configured": configured(), "model": current_model(), "provider": provider(),
         "agents": [{"key": a.key, "title": a.title, "summary": a.summary, "scope": a.scope, "starter": a.starter,
                     "tools": list(a.tools)} for a in AGENTS.values()],
     })
@@ -42,7 +41,7 @@ def run(request, key: str):
         return _err(404, "not_found", f"No agent called {key!r}.")
     if not configured():
         return _err(503, "ai_not_configured",
-                    "AI agents need a Claude API key. Set ANTHROPIC_API_KEY in backend/.env and restart the server.")
+                    "AI agents need an API key. Set ANTHROPIC_API_KEY or GROQ_API_KEY in backend/.env and restart the server.")
     try:
         body = json.loads(request.body or b"{}")
     except json.JSONDecodeError:
