@@ -65,7 +65,7 @@ function Field({ id, label, icon, error, children, aside }: { id: string; label:
   )
 }
 
-const inputCls = 'w-full bg-transparent px-3 py-3 text-[15px] text-white outline-none placeholder:text-white/30'
+const inputCls = 'auth-input w-full bg-transparent px-3 py-3 text-[15px] text-white outline-none placeholder:text-white/30'
 
 export default function AuthPage({ mode }: { mode: Mode }) {
   const session = useAuth()

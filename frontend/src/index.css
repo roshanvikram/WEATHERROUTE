@@ -151,3 +151,15 @@ input[type="range"].slider::-moz-range-thumb { @apply h-4 w-4 rounded-full borde
 .prose-ai td { border-bottom: 1px solid #eef2f6; padding: 6px 8px; }
 .prose-ai blockquote { border-left: 3px solid #22d3ee; padding-left: 12px; color: #334155; }
 .prose-ai a { color: #0e7490; text-decoration: underline; }
+
+/* Browser autofill (Chrome/Edge) paints inputs light blue with dark text; keep the dark auth fields readable. */
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus,
+.auth-input:autofill {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #0c2a36 inset;
+  box-shadow: 0 0 0 1000px #0c2a36 inset;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
