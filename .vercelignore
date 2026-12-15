@@ -1,0 +1,14 @@
+# Never upload local secrets or local environments
+backend/.env
+backend/.env.docker
+**/.env
+**/.env.local
+backend/.venv
+**/node_modules
+**/__pycache__
+.git
+# Not used by the deployed app
+data/raw
+backend/tests
+backend/.agents_live_check.py
+frontend/dist

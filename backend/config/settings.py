@@ -26,6 +26,10 @@ if not SECRET_KEY:
     raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false")
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+ON_VERCEL = bool(os.getenv("VERCEL"))
+if ON_VERCEL:
+    # Every deployment gets its own *.vercel.app URL; custom domains are added with DJANGO_ALLOWED_HOSTS.
+    ALLOWED_HOSTS += [".vercel.app"]
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
@@ -65,8 +69,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {
     "default": dj_database_url.parse(
-        os.getenv("DATABASE_URL", "postgres://weatherroute:weatherroute@localhost:5432/weatherroute"),
-        conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        # DATABASE_URL, or the POSTGRES_URL a Vercel Marketplace Postgres (Neon) sets
+        os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+        or "postgres://weatherroute:weatherroute@localhost:5432/weatherroute",
+        # Serverless functions should not hold connections open between requests
+        conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "0" if ON_VERCEL else "60")),
     )
 }
 

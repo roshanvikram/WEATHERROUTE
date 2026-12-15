@@ -15,3 +15,7 @@ frontend/.env.local
 *.log
 backend/.env.docker
 backend/.agents_live_check.py
+# Vercel CLI link and pulled secrets
+.vercel
+.env.local
+.env*.local

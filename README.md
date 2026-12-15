@@ -117,6 +117,25 @@ geometry, Open-Meteo batching / caching / horizon handling, recommendation order
 provider (mocked HTTP), worldwide place search, accounts and per-user trip privacy, the dataset pipeline and the
 full API against PostgreSQL.
 
+## Deploying to Vercel
+
+The repo deploys to Vercel as one project: the React app is built from `frontend/` and served as static
+files, and the Django API runs as one Python function (`api/index.py`, packages from the root
+`requirements.txt`). `vercel.json` sends `/api/*` to the function and every other path to the app.
+
+1. Add a Postgres database to the project (Vercel Marketplace → Neon); it sets `DATABASE_URL`.
+2. Set `DJANGO_SECRET_KEY` (a long random string), `DJANGO_DEBUG=false` and an AI key
+   (`GROQ_API_KEY` with `AI_PROVIDER=groq`, or `ANTHROPIC_API_KEY`) in the project's environment variables.
+3. Create the tables once (and after every new migration), pointing at the database's unpooled URL:
+
+```bash
+cd backend && DATABASE_URL="<DATABASE_URL_UNPOOLED>" .venv/bin/python manage.py migrate && DATABASE_URL="<DATABASE_URL_UNPOOLED>" .venv/bin/python manage.py createcachetable
+```
+
+```bash
+npx vercel deploy --prod
+```
+
 ## Demo mode vs live data
 
 | | With credentials | Without credentials |
