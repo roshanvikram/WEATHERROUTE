@@ -98,3 +98,12 @@ export interface AnalyticsSummary {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DatasetInsights = any
+
+export interface PointSeriesPoint extends SeriesPoint { governing_factors: string[] }
+export interface PointForecast {
+  latitude: number; longitude: number; load_lbs: number; source: string; issued_at: string; start: string; hours: number
+  series: PointSeriesPoint[]
+  worst: { t: string; h: number; level: number; governing_factors: string[] } | null
+}
+export interface LoadRow { load_lbs: number; status: RouteStatus; max_risk: number | null; no_travel_miles: number; severe_miles: number; high_miles: number; average_risk: number | null }
+export interface LoadSensitivity { trip_id: string; trip_load_lbs: number; loads: number[]; routes: { route_id: number; index: number; name: string; rows: LoadRow[] }[] }

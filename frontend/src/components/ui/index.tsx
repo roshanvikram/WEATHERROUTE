@@ -41,11 +41,11 @@ export function StatusPill({ status }: { status: RouteStatus }) {
 
 export function SourceBadge({ demo, label }: { demo: boolean; label?: string }) {
   return demo ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6dd] px-2.5 py-1 text-xs font-semibold text-[#8a5a00] ring-1 ring-[#fbb315]/40">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#fff6dd] px-2.5 py-1 text-xs font-semibold text-[#8a5a00] ring-1 ring-[#fbb315]/40">
       <FlaskConical size={13} aria-hidden /> {label ?? 'Demo data'}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f1fc] px-2.5 py-1 text-xs font-semibold text-[#1b64be] ring-1 ring-[#257de0]/25">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#e8f1fc] px-2.5 py-1 text-xs font-semibold text-[#1b64be] ring-1 ring-[#257de0]/25">
       <Satellite size={13} aria-hidden /> {label ?? 'Live data'}
     </span>
   )
@@ -54,10 +54,10 @@ export function SourceBadge({ demo, label }: { demo: boolean; label?: string }) 
 export function Stat({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string }) {
   return (
     <Card className="card-hover group relative overflow-hidden p-5">
-      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#7c8cff]/10 blur-2xl transition group-hover:bg-[#7c8cff]/20" />
+      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#38bdf8]/10 blur-2xl transition group-hover:bg-[#38bdf8]/20" />
       <div className="relative flex items-center justify-between">
         <span className="label">{label}</span>
-        {icon && <span className={`grid h-8 w-8 place-items-center rounded-lg bg-navy-50 ring-1 ring-line ${tone ?? 'text-[#4f6bff]'}`}>{icon}</span>}
+        {icon && <span className={`grid h-8 w-8 place-items-center rounded-lg bg-navy-50 ring-1 ring-line ${tone ?? 'text-[#0ea5e9]'}`}>{icon}</span>}
       </div>
       <div className="relative mt-3 font-display text-[32px] font-extrabold leading-none tracking-tight tabular text-ink">{value}</div>
       {hint && <div className="relative mt-2 text-[13px] text-ink-soft">{hint}</div>}

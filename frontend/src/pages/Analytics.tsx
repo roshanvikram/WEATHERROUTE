@@ -102,7 +102,7 @@ function UsageSection() {
   )
 }
 
-function DatasetSection() {
+export function DatasetSection() {
   const { data, error, loading, reload } = useAsync(() => api.dataset(), [])
   if (loading) return <div className="skeleton h-64" />
   if (error || !data) return <ErrorBanner title="Historical insights unavailable" message={error ?? ''} onRetry={reload} />
@@ -222,15 +222,9 @@ function DatasetSection() {
 
 export default function Analytics() {
   return (
-    <div className="space-y-10">
-      <div>
-        <PageHeader title="Analytics" subtitle="Everything here is computed from analyses you've run — no sample numbers." />
-        <UsageSection />
-      </div>
-      <div>
-        <PageHeader title="Historical weather insights" subtitle="From the bundled Open-Meteo dataset. Used for analysis and risk-engine testing only — never as a route forecast." />
-        <DatasetSection />
-      </div>
+    <div>
+      <PageHeader title="Analytics" subtitle="Everything here is computed from analyses you've run — no sample numbers." />
+      <UsageSection />
     </div>
   )
 }

@@ -102,7 +102,7 @@ function Row({ r, ri, cols, dep, isBest, onHover, hover }: { r: Row; ri: number;
         {ri === 0 ? 'Planned' : `+${r.delay} h`}
         <div className="text-[10px] font-normal text-ink-soft/80">{fmtDateTime(new Date(dep + r.delay * HOUR).toISOString(), { month: undefined, day: undefined, weekday: 'short' })}</div>
       </div>
-      <div className={`grid gap-[3px] rounded-lg p-[3px] ${isBest ? 'ring-2 ring-[#0aac23]/50' : ri === 0 ? 'ring-2 ring-[#4f6bff]/40' : ''}`}
+      <div className={`grid gap-[3px] rounded-lg p-[3px] ${isBest ? 'ring-2 ring-[#0aac23]/50' : ri === 0 ? 'ring-2 ring-[#0ea5e9]/40' : ''}`}
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }} onMouseLeave={() => onHover(null)}>
         {r.cells.map((c, ci) => {
           const label = levelToLabel(c.level)

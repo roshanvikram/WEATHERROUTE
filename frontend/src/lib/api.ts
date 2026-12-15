@@ -1,4 +1,4 @@
-import type { AnalyticsSummary, AppConfig, DatasetInsights, Paginated, Place, Trip, TripListItem } from './types'
+import type { AnalyticsSummary, AppConfig, DatasetInsights, LoadSensitivity, Paginated, Place, PointForecast, Trip, TripListItem } from './types'
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const TIMEOUT_MS = 90_000
@@ -58,6 +58,10 @@ export const api = {
   trips: (limit = 50, offset = 0, outcome?: string) =>
     request<Paginated<TripListItem>>(`/api/trips/?limit=${limit}&offset=${offset}${outcome ? `&outcome=${outcome}` : ''}`),
   deleteTrip: (id: string) => request<void>(`/api/trips/${id}/`, { method: 'DELETE' }),
+  pointForecast: (lat: number, lon: number, loadLbs: number, hours = 48) =>
+    request<PointForecast>(`/api/weather/point/?lat=${lat}&lon=${lon}&load_lbs=${loadLbs}&hours=${hours}`),
+  loadSensitivity: (id: string, loads?: number[]) =>
+    request<LoadSensitivity>(`/api/trips/${id}/load-sensitivity/${loads ? `?loads=${loads.join(',')}` : ''}`),
   analytics: () => request<AnalyticsSummary>('/api/analytics/summary/'),
   dataset: () => request<DatasetInsights>('/api/analytics/dataset/'),
   evaluateRisk: (body: { wind_mph: number | null; rain_in_hr: number | null; snow_in_hr: number | null; load_lbs: number }) =>

@@ -13,6 +13,28 @@ safe route exists.
 | Backend | Django 5 · Django REST Framework · PostgreSQL · Pandas / NumPy |
 | Data | Mapbox Directions + Geocoding · Open-Meteo forecast API · bundled Open-Meteo historical export |
 
+## Features (sidebar)
+
+| Group | Feature | What it does |
+|---|---|---|
+| Plan | Overview | Recent analyses and totals |
+| | Plan a Route | Origin, destination, departure, load, checkpoint interval |
+| | Route Analysis | Recommendation, route cards, map with checkpoints, ranking, checkpoint table, departure window |
+| | Route Compare | Every metric side by side, risk and wind profiles along each route |
+| | Departure Planner | Worst risk if the truck leaves 0–24 h later, per route, from stored hourly forecasts |
+| Weather | Weather Intelligence | 0–48 h heatmap slider on the map with the truck's position |
+| | Point Forecast | Live 48 h forecast and hourly risk for any place and load |
+| | Hazard Alerts | Every MODERATE+ checkpoint with explanation and advice |
+| | Checkpoint Explorer | Search, filter, sort and CSV-export all checkpoints |
+| Safety | Load Advisor | Max load per route before NO TRAVEL / SEVERE, re-rated by the server's risk engine |
+| | Risk Calculator | Live rating of any conditions |
+| | Safety Thresholds | The exact rules, served by the API |
+| Insights | Analytics | Usage across saved analyses |
+| | Historical Insights | Backtest, model agreement and model evaluation from the bundled dataset |
+| | Data Quality | Audit of the bundled file: sections, missing data by model, correlations |
+| | Trip History | Saved analyses: filter, reopen, delete |
+| | Reports & Export | Printable brief, checkpoints CSV, full JSON |
+
 ## Quick start (local development)
 
 Requirements: Python 3.12, Node 20+ (22 recommended), PostgreSQL 14+.
@@ -53,7 +75,7 @@ cd backend && .venv/bin/pytest -q
 cd frontend && npx tsc -b && npm run build
 ```
 
-The backend suite (126 tests) covers unit conversion, every risk threshold boundary, checkpoint
+The backend suite (132 tests) covers unit conversion, every risk threshold boundary, checkpoint
 geometry, Open-Meteo batching / caching / horizon handling, recommendation ordering, the Mapbox
 provider (mocked HTTP), the dataset pipeline and the full API against PostgreSQL.
 

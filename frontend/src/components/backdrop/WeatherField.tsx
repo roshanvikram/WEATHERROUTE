@@ -8,8 +8,8 @@ import { useEffect, useRef } from 'react'
 type Props = { theme?: 'dark' | 'light'; density?: number; className?: string }
 
 const PALETTE = {
-  dark: { fade: 0.06, colors: ['#5aa9f5', '#7c8cff', '#3fd8c0', '#a98bff'], alpha: 0.32 },
-  light: { fade: 0.08, colors: ['#257de0', '#6f7cff', '#00b894'], alpha: 0.22 },
+  dark: { fade: 0.06, colors: ['#38bdf8', '#38bdf8', '#3fd8c0', '#67e8f9'], alpha: 0.32 },
+  light: { fade: 0.08, colors: ['#257de0', '#0ea5e9', '#00b894'], alpha: 0.22 },
 }
 
 export default function WeatherField({ theme = 'dark', density = 1, className = '' }: Props) {
@@ -90,8 +90,8 @@ export function Backdrop({ theme = 'dark' }: { theme?: 'dark' | 'light' }) {
   const dark = theme === 'dark'
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className={`absolute -left-40 top-[-10%] h-[620px] w-[620px] rounded-full blur-[120px] animate-drift-a ${dark ? 'bg-[#2d5bff]/30' : 'bg-[#257de0]/12'}`} />
-      <div className={`absolute right-[-10%] top-[20%] h-[560px] w-[560px] rounded-full blur-[130px] animate-drift-b ${dark ? 'bg-[#8b3dff]/28' : 'bg-[#8b7dff]/10'}`} />
+      <div className={`absolute -left-40 top-[-10%] h-[620px] w-[620px] rounded-full blur-[120px] animate-drift-a ${dark ? 'bg-[#0284c7]/30' : 'bg-[#257de0]/12'}`} />
+      <div className={`absolute right-[-10%] top-[20%] h-[560px] w-[560px] rounded-full blur-[130px] animate-drift-b ${dark ? 'bg-[#0e7490]/28' : 'bg-[#22d3ee]/10'}`} />
       <div className={`absolute bottom-[-20%] left-[30%] h-[520px] w-[520px] rounded-full blur-[130px] animate-drift-c ${dark ? 'bg-[#00b894]/16' : 'bg-[#00b894]/8'}`} />
       <div className={`absolute inset-0 ${dark ? 'bg-grid-dark' : 'bg-grid-light'} [mask-image:radial-gradient(ellipse_75%_65%_at_50%_40%,black,transparent)]`} />
       <WeatherField theme={theme} density={dark ? 0.7 : 0.5} />

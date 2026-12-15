@@ -52,6 +52,7 @@ POST /api/risk/evaluate/
 | GET | `/api/trips/?limit=20&offset=0&outcome=NO_SAFE_ROUTE` | Paginated list with recommended route and risk summary |
 | GET | `/api/trips/{id}/` | Full trip: routes, checkpoints (with hourly series), risk, recommendation |
 | DELETE | `/api/trips/{id}/` | Delete a trip and everything under it (204) |
+| GET | `/api/trips/{id}/load-sensitivity/?loads=20000,30001` | Re-rate the stored weather of every route at other loads (default: 0–80,000 lb in 5,000 lb steps plus 30,001 / 40,001 and the trip load). Per route and load: status, worst level, NO TRAVEL / severe / high miles, average risk |
 
 ```json
 POST /api/trips/analyze/

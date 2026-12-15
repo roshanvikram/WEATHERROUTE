@@ -171,3 +171,22 @@ def test_dataset_endpoint_missing_reports(settings, tmp_path):
     settings.DATASET_PROCESSED_DIR = tmp_path
     res = APIClient().get("/api/analytics/dataset/")
     assert res.status_code == 404 and res.json()["error"]["code"] == "dataset_reports_missing"
+
+
+@responses.activate
+def test_load_sensitivity_applies_load_rules_to_stored_weather():
+    mock_open_meteo(wind_kmh=47 * 1.609344)   # 47 mph everywhere: SEVERE light, NO TRAVEL above 30,000 lb
+    trip = APIClient().post("/api/trips/analyze/", payload(load_lbs=10000), format="json").json()
+    r = APIClient().get(f"/api/trips/{trip['id']}/load-sensitivity/", {"loads": "20000,30000,30001"})
+    assert r.status_code == 200, r.content
+    rows = {row["load_lbs"]: row for row in r.json()["routes"][0]["rows"]}
+    assert rows[30000]["status"] == "SAFE" and rows[30000]["max_risk"] == 4
+    assert rows[30001]["status"] == "UNSAFE" and rows[30001]["max_risk"] == 5
+
+
+@responses.activate
+def test_load_sensitivity_rejects_bad_loads():
+    mock_open_meteo()
+    trip = APIClient().post("/api/trips/analyze/", payload(), format="json").json()
+    r = APIClient().get(f"/api/trips/{trip['id']}/load-sensitivity/", {"loads": "abc"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "validation_error"

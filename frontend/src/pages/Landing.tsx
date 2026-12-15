@@ -62,7 +62,7 @@ function HeroConsole({ sx, sy }: { sx: MotionValue<number>; sy: MotionValue<numb
         <svg viewBox={`0 0 ${WIND.length * 38} ${H + 26}`} className="mt-5 block w-full overflow-visible">
           <defs>
             <pattern id="hatch-l" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="6" height="6" fill="rgba(124,140,255,0.10)" /><line x1="0" y1="0" x2="0" y2="6" stroke="#7c8cff" strokeWidth="2.2" />
+              <rect width="6" height="6" fill="rgba(56,189,248,0.10)" /><line x1="0" y1="0" x2="0" y2="6" stroke="#38bdf8" strokeWidth="2.2" />
             </pattern>
             <linearGradient id="peak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f18a59" /><stop offset="1" stopColor="#c2410c" /></linearGradient>
           </defs>
@@ -81,7 +81,7 @@ function HeroConsole({ sx, sy }: { sx: MotionValue<number>; sy: MotionValue<numb
             return (
               <g key={i}>
                 <motion.rect x={i * 38 + 5} width="28" rx="5" fill={isPeak ? 'url(#peak)' : 'url(#hatch-l)'}
-                  stroke={isPeak ? 'none' : 'rgba(124,140,255,0.5)'} strokeWidth="1"
+                  stroke={isPeak ? 'none' : 'rgba(56,189,248,0.5)'} strokeWidth="1"
                   initial={{ height: 0, y: H }} animate={{ height: bh, y: H - bh }} transition={{ delay: 0.5 + i * 0.06, duration: 0.7, ease: 'easeOut' }} />
                 <motion.rect x={i * 38 + 9} width="20" height="3" rx="1.5" fill={LEVEL_COLOR[levelOf(v)]}
                   initial={{ opacity: 0, y: H }} animate={{ opacity: 1, y: H - bh - 9 }} transition={{ delay: 0.6 + i * 0.06, duration: 0.7 }} />
@@ -98,20 +98,20 @@ function HeroConsole({ sx, sy }: { sx: MotionValue<number>; sy: MotionValue<numb
       </motion.div>
 
       <Float sx={sx} sy={sy} depth={34} delay={1.1} className="-right-2 -top-12 sm:-right-10">
-        <div className="glass-dark flex items-center gap-3 rounded-2xl bg-[#0d1530]/70 px-4 py-3">
+        <div className="glass-dark flex items-center gap-3 rounded-2xl bg-[#062431]/70 px-4 py-3">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#00b894] to-[#0e7c66] text-sm font-bold text-white">A</div>
           <div><div className="text-sm font-semibold text-white">Route A · northern</div><div className="text-[11px] text-white/50">0 severe · 0 high-risk miles</div></div>
           <RiskBadge level="LOW" size="sm" />
         </div>
       </Float>
       <Float sx={sx} sy={sy} depth={-28} delay={1.35} className="-left-6 top-[40%] hidden sm:block lg:-left-20">
-        <div className="glass-dark flex items-center gap-3 rounded-2xl bg-[#0d1530]/70 px-4 py-3">
+        <div className="glass-dark flex items-center gap-3 rounded-2xl bg-[#062431]/70 px-4 py-3">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#f47230] to-[#b8461a] text-sm font-bold text-white">B</div>
           <div><div className="text-sm font-semibold text-white">Checkpoint · mile 175</div><div className="text-[11px] text-white/50">38 mph wind, 45,000 lb load</div></div>
         </div>
       </Float>
       <Float sx={sx} sy={sy} depth={22} delay={1.6} className="-bottom-28 right-2 sm:-right-8">
-        <div className="glass-dark w-[270px] rounded-2xl bg-[#0d1530]/70 p-4">
+        <div className="glass-dark w-[270px] rounded-2xl bg-[#062431]/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#3fd8c0]"><Sparkles size={12} /> Recommendation</div>
           <div className="mt-1.5 text-sm font-semibold text-white">Take Route A</div>
           <p className="mt-0.5 text-[12px] leading-snug text-white/55">Route B is SEVERE at mile 175: 38 mph with over 40,000 lb. A stays LOW.</p>
@@ -152,7 +152,7 @@ function Section({ id, eyebrow, title, sub, children }: { id?: string; eyebrow: 
   return (
     <section id={id} className="relative mx-auto max-w-7xl scroll-mt-24 px-6 py-24">
       <motion.div {...fade} className="max-w-2xl">
-        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8f9bff]"><span className="h-px w-6 bg-[#8f9bff]" />{eyebrow}</div>
+        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#67e8f9]"><span className="h-px w-6 bg-[#67e8f9]" />{eyebrow}</div>
         <h2 className="mt-3 text-3xl font-extrabold text-white md:text-[42px] md:leading-[1.1]">{title}</h2>
         {sub && <p className="mt-4 text-lg text-white/55">{sub}</p>}
       </motion.div>
@@ -216,8 +216,8 @@ function MiniTimeline() {
   return (
     <div className="pt-2">
       <div className="relative h-2 rounded-full bg-white/10">
-        <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#5aa9f5] to-[#7c8cff]" initial={{ width: '8%' }} whileInView={{ width: '62%' }} viewport={{ once: true }} transition={{ duration: 1.6 }} />
-        <motion.div className="absolute -top-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-2 border-white bg-[#7c8cff] shadow-lg" initial={{ left: '8%' }} whileInView={{ left: '62%' }} viewport={{ once: true }} transition={{ duration: 1.6 }} />
+        <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#38bdf8]" initial={{ width: '8%' }} whileInView={{ width: '62%' }} viewport={{ once: true }} transition={{ duration: 1.6 }} />
+        <motion.div className="absolute -top-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-2 border-white bg-[#38bdf8] shadow-lg" initial={{ left: '8%' }} whileInView={{ left: '62%' }} viewport={{ once: true }} transition={{ duration: 1.6 }} />
       </div>
       <div className="mt-3 flex justify-between text-[10px] text-white/40"><span>Depart</span><span>+12 h</span><span>+24 h</span><span>+36 h</span><span>+48 h</span></div>
     </div>
@@ -229,7 +229,7 @@ function MiniBars() {
   return (
     <div className="flex h-24 items-end gap-2">
       {v.map((h, i) => (
-        <motion.div key={i} className={`flex-1 rounded-t-md ${i === v.length - 2 ? 'bg-[#7c8cff]' : 'hatch text-[#7c8cff]/60 ring-1 ring-inset ring-[#7c8cff]/40'}`}
+        <motion.div key={i} className={`flex-1 rounded-t-md ${i === v.length - 2 ? 'bg-[#38bdf8]' : 'hatch text-[#38bdf8]/60 ring-1 ring-inset ring-[#38bdf8]/40'}`}
           initial={{ height: 0 }} whileInView={{ height: `${h}%` }} viewport={{ once: true }} transition={{ duration: 0.7, delay: i * 0.06 }} />
       ))}
     </div>
@@ -269,10 +269,10 @@ export default function Landing() {
   }, [])
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#070c1d] text-white">
+    <div className="min-h-screen overflow-x-clip bg-[#03121a] text-white">
       {/* Floating pill navigation */}
       <div className="fixed inset-x-0 top-4 z-50 px-4">
-        <header className={`mx-auto flex max-w-6xl items-center justify-between rounded-2xl px-4 py-3 transition-all duration-300 ${scrolled ? 'glass-dark bg-[#0b1230]/70' : 'border border-white/10 bg-white/[0.03] backdrop-blur-md'}`}>
+        <header className={`mx-auto flex max-w-6xl items-center justify-between rounded-2xl px-4 py-3 transition-all duration-300 ${scrolled ? 'glass-dark bg-[#041d27]/70' : 'border border-white/10 bg-white/[0.03] backdrop-blur-md'}`}>
           <Logo light />
           <nav className="hidden items-center gap-7 text-sm text-white/65 md:flex">
             <a href="#capabilities" className="transition hover:text-white">Capabilities</a>
@@ -290,11 +290,11 @@ export default function Landing() {
       <section className="relative flex min-h-[100svh] items-center overflow-hidden" onMouseMove={onMove} onMouseLeave={onLeave}>
         <Backdrop theme="dark" />
         <div className="absolute inset-y-0 left-0 w-[60%] bg-[radial-gradient(ellipse_at_30%_50%,rgba(7,12,29,0.7),transparent_70%)]" aria-hidden />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#070c1d]" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#03121a]" aria-hidden />
         <div className="relative mx-auto grid w-full max-w-7xl items-center gap-20 px-6 pb-28 pt-36 lg:grid-cols-[1.02fr_1fr]">
           <div>
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 rounded-full border border-[#7c8cff]/30 bg-[#7c8cff]/10 px-3 py-1.5 text-xs font-medium text-[#c3caff]">
+              className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/30 bg-[#38bdf8]/10 px-3 py-1.5 text-xs font-medium text-[#a5f3fc]">
               <span className="relative flex h-2 w-2"><span className="absolute inset-0 rounded-full bg-[#3fd8c0] animate-ping-soft" /><span className="relative h-2 w-2 rounded-full bg-[#3fd8c0]" /></span>
               Weather-aware routing for trucking
             </motion.div>
@@ -307,7 +307,7 @@ export default function Landing() {
               WeatherRoute checks wind, rain and snow at the exact hour your truck reaches each stretch of road — then tells you, in plain words, which route to take.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.24 }} className="mt-9 flex flex-wrap gap-3">
-              <Link to="/app/plan" className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f6bff] to-[#7c5cff] px-6 py-3.5 font-semibold text-white shadow-[0_12px_40px_-10px_rgba(110,100,255,0.8)] transition hover:brightness-110">
+              <Link to="/app/plan" className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#7dd3fc] px-6 py-3.5 font-semibold text-[#03121a] shadow-[0_12px_40px_-10px_rgba(14,165,233,0.8)] transition hover:brightness-110">
                 Plan a route <ArrowRight size={18} className="transition group-hover:translate-x-0.5" />
               </Link>
               <Link to="/app" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-6 py-3.5 font-semibold text-white backdrop-blur transition hover:bg-white/10">Open dashboard</Link>
@@ -349,8 +349,8 @@ export default function Landing() {
           {BENTO.map(({ icon: Icon, title, body, span, visual }, i) => (
             <motion.div key={title} {...fade} transition={{ ...fade.transition, delay: i * 0.06 }}
               className={`glass-dark group relative overflow-hidden rounded-3xl p-6 transition hover:border-white/20 ${span}`}>
-              <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-[#7c8cff]/10 blur-3xl transition group-hover:bg-[#7c8cff]/25" aria-hidden />
-              <div className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-[#a9b4ff]"><Icon size={19} /></div>
+              <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-[#38bdf8]/10 blur-3xl transition group-hover:bg-[#38bdf8]/25" aria-hidden />
+              <div className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-[#7dd3fc]"><Icon size={19} /></div>
               <h3 className="mt-4 text-lg font-bold text-white">{title}</h3>
               <p className="mt-1.5 text-[15px] text-white/50">{body}</p>
               <div className="mt-6" aria-hidden>{visual}</div>
@@ -375,11 +375,11 @@ export default function Landing() {
 
       <Section id="how" eyebrow="How it works" title="From address to decision in four steps">
         <div className="relative grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-          <motion.div className="absolute left-0 right-0 top-6 hidden h-px origin-left bg-gradient-to-r from-[#5aa9f5] via-[#7c8cff] to-[#3fd8c0] lg:block"
+          <motion.div className="absolute left-0 right-0 top-6 hidden h-px origin-left bg-gradient-to-r from-[#38bdf8] via-[#38bdf8] to-[#3fd8c0] lg:block"
             initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.4, ease: 'easeInOut' }} aria-hidden />
           {STEPS.map(({ n, icon: Icon, title, body }, i) => (
             <motion.div key={n} {...fade} transition={{ ...fade.transition, delay: 0.2 + i * 0.12 }} className="relative">
-              <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-white/15 bg-[#0d1530] text-[#a9b4ff] shadow-[0_0_0_6px_#070c1d]"><Icon size={20} /></div>
+              <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-white/15 bg-[#062431] text-[#7dd3fc] shadow-[0_0_0_6px_#03121a]"><Icon size={20} /></div>
               <div className="mt-5 font-display text-xs font-bold tracking-widest text-white/35">STEP {n}</div>
               <h3 className="mt-1 text-lg font-bold">{title}</h3>
               <p className="mt-1.5 text-[15px] text-white/50">{body}</p>
@@ -393,7 +393,7 @@ export default function Landing() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.1fr]">
           {BANDS.map(({ icon: Icon, title, rows }, i) => (
             <motion.div key={title} {...fade} transition={{ ...fade.transition, delay: i * 0.08 }} className="glass-dark rounded-3xl p-5">
-              <div className="flex items-center gap-2 font-bold"><Icon size={18} className="text-[#a9b4ff]" /> {title}</div>
+              <div className="flex items-center gap-2 font-bold"><Icon size={18} className="text-[#7dd3fc]" /> {title}</div>
               <ul className="mt-4 space-y-2.5">
                 {rows.map(([lvl, rule]) => (
                   <li key={lvl} className="flex items-center justify-between gap-2 text-[13px] text-white/75"><span className="tabular">{rule}</span><RiskBadge level={lvl} size="sm" /></li>
@@ -401,8 +401,8 @@ export default function Landing() {
               </ul>
             </motion.div>
           ))}
-          <motion.div {...fade} transition={{ ...fade.transition, delay: 0.24 }} className="relative overflow-hidden rounded-3xl border border-[#7c8cff]/30 bg-gradient-to-br from-[#4f6bff]/20 to-[#7c5cff]/10 p-5">
-            <div className="flex items-center gap-2 font-bold"><Gauge size={18} className="text-[#a9b4ff]" /> Truck load</div>
+          <motion.div {...fade} transition={{ ...fade.transition, delay: 0.24 }} className="relative overflow-hidden rounded-3xl border border-[#38bdf8]/30 bg-gradient-to-br from-[#0ea5e9]/20 to-[#22d3ee]/10 p-5">
+            <div className="flex items-center gap-2 font-bold"><Gauge size={18} className="text-[#7dd3fc]" /> Truck load</div>
             <ul className="mt-4 space-y-3 text-[13.5px] text-white/80">
               <li className="flex gap-2.5"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#3fd8c0]" />Wind 55 mph or more: no travel at any load.</li>
               <li className="flex gap-2.5"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#3fd8c0]" />Over 30,000 lb in 45–54 mph wind: no travel.</li>

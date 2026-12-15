@@ -1,47 +1,9 @@
-import { Calculator, CheckCircle2, Database, Loader2, Satellite, SlidersHorizontal } from 'lucide-react'
+import { CheckCircle2, Database, Satellite, SlidersHorizontal } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
-import { Card, CardHeader, ErrorBanner, PageHeader, RiskBadge, SourceBadge } from '../components/ui'
+import { Card, CardHeader, ErrorBanner, PageHeader, SourceBadge } from '../components/ui'
 import { useApp } from '../hooks/AppContext'
-import { api } from '../lib/api'
-import type { RiskLabel } from '../lib/types'
 
-const TABLES: [string, string][] = [['wind_mph', 'Wind (sustained, mph)'], ['rain_in_hr', 'Rain (in/hr)'], ['snow_in_hr', 'Snow (in/hr)'], ['load_rules', 'Truck load rules']]
-
-function Calculator_() {
-  const [v, setV] = useState({ wind: '30', rain: '0', snow: '0', load: '42000' })
-  const [res, setRes] = useState<Awaited<ReturnType<typeof api.evaluateRisk>> | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const num = (s: string) => (s.trim() === '' ? null : Number(s))
-  const run = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true); setErr(null)
-    try { setRes(await api.evaluateRisk({ wind_mph: num(v.wind), rain_in_hr: num(v.rain), snow_in_hr: num(v.snow), load_lbs: Number(v.load) || 0 })) }
-    catch (x) { setErr((x as Error).message); setRes(null) } finally { setBusy(false) }
-  }
-  return (
-    <Card>
-      <CardHeader title="Risk calculator" subtitle="Check how the engine classifies any conditions — the same code that scores your routes" icon={<Calculator size={18} />} />
-      <form onSubmit={run} className="grid gap-4 p-5 sm:grid-cols-4">
-        {([['wind', 'Wind mph'], ['rain', 'Rain in/hr'], ['snow', 'Snow in/hr'], ['load', 'Load lb']] as const).map(([k, l]) => (
-          <label key={k} className="text-sm font-semibold">{l}
-            <input className="input mt-1.5 tabular" inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
-          </label>
-        ))}
-        <div className="sm:col-span-4"><button className="btn-primary" disabled={busy}>{busy && <Loader2 size={15} className="animate-spin" />} Classify</button></div>
-      </form>
-      {err && <div className="px-5 pb-5"><ErrorBanner message={err} /></div>}
-      {res && (
-        <div className="border-t border-line p-5">
-          <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">Overall:</span><RiskBadge level={res.overall as RiskLabel} />
-            <span className="ml-3 text-[13px] text-ink-soft">Wind <RiskBadge size="sm" level={res.wind as RiskLabel} /> Rain <RiskBadge size="sm" level={res.rain as RiskLabel} /> Snow <RiskBadge size="sm" level={res.snow as RiskLabel} /> Load {res.load ? <RiskBadge size="sm" level={res.load as RiskLabel} /> : '—'}</span></div>
-          <p className="mt-3 text-[13px]">{res.explanation}</p>
-          <p className="mt-1 text-[13px] text-ink-soft">{res.advice}</p>
-        </div>
-      )}
-    </Card>
-  )
-}
 
 export default function Settings() {
   const { config, configError, prefs, setPrefs } = useApp()
@@ -55,7 +17,7 @@ export default function Settings() {
   }
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" subtitle="Planning defaults, data sources and the exact rules behind every risk rating." />
+      <PageHeader title="Settings" subtitle="Planning defaults and the data sources in use." />
       {configError && <ErrorBanner message={configError} />}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -90,24 +52,9 @@ export default function Settings() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader title="Risk thresholds" subtitle="Applied exactly as specified. The most dangerous applicable level wins at each checkpoint." />
-        <div className="grid gap-px bg-line md:grid-cols-2 xl:grid-cols-4">
-          {TABLES.map(([key, title]) => (
-            <div key={key} className="bg-white p-5">
-              <div className="label mb-3">{title}</div>
-              <ul className="space-y-2">
-                {((config?.risk_thresholds[key] as { level: string; rule: string }[]) ?? []).map((r, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 text-[13px]"><span>{r.rule}</span><RiskBadge level={r.level as RiskLabel} size="sm" /></li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-        {config && <p className="border-t border-line px-5 py-3 text-[13px] text-ink-soft"><b className="text-ink">Boundaries.</b> {config.risk_thresholds.boundary_policy as string} Wind bands use sustained 10 m wind; gusts are displayed alongside.</p>}
+      <Card className="p-5 text-[14px]">
+        The exact risk rules live on <Link to="/app/thresholds" className="font-semibold text-[#0891b2] hover:underline">Safety Thresholds</Link>; try any conditions in the <Link to="/app/calculator" className="font-semibold text-[#0891b2] hover:underline">Risk Calculator</Link>.
       </Card>
-
-      <Calculator_ />
     </div>
   )
 }

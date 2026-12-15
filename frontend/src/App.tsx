@@ -13,6 +13,17 @@ const WeatherIntel = lazy(() => import('./pages/WeatherIntel'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const History = lazy(() => import('./pages/History'))
 const Settings = lazy(() => import('./pages/Settings'))
+const RouteCompare = lazy(() => import('./pages/features/RouteCompare'))
+const DeparturePlanner = lazy(() => import('./pages/features/DeparturePlanner'))
+const PointForecast = lazy(() => import('./pages/features/PointForecast'))
+const HazardAlerts = lazy(() => import('./pages/features/HazardAlerts'))
+const CheckpointExplorer = lazy(() => import('./pages/features/CheckpointExplorer'))
+const LoadAdvisor = lazy(() => import('./pages/features/LoadAdvisor'))
+const RiskCalculator = lazy(() => import('./pages/features/RiskCalculator'))
+const Thresholds = lazy(() => import('./pages/features/Thresholds'))
+const Insights = lazy(() => import('./pages/features/Insights'))
+const DataQuality = lazy(() => import('./pages/features/DataQuality'))
+const Reports = lazy(() => import('./pages/features/Reports'))
 
 function Guarded({ children }: { children: React.ReactNode }) {
   const loc = useLocation()
@@ -39,6 +50,16 @@ export default function App() {
             <Route path="analytics" element={<Guarded><Analytics /></Guarded>} />
             <Route path="history" element={<Guarded><History /></Guarded>} />
             <Route path="settings" element={<Guarded><Settings /></Guarded>} />
+            {([['compare', RouteCompare], ['departure', DeparturePlanner], ['alerts', HazardAlerts], ['checkpoints', CheckpointExplorer],
+              ['load', LoadAdvisor], ['reports', Reports]] as const).flatMap(([p, C]) => [
+              <Route key={p} path={p} element={<Guarded><C /></Guarded>} />,
+              <Route key={`${p}-id`} path={`${p}/:tripId`} element={<Guarded><C /></Guarded>} />,
+            ])}
+            <Route path="forecast" element={<Guarded><PointForecast /></Guarded>} />
+            <Route path="calculator" element={<Guarded><RiskCalculator /></Guarded>} />
+            <Route path="thresholds" element={<Guarded><Thresholds /></Guarded>} />
+            <Route path="insights" element={<Guarded><Insights /></Guarded>} />
+            <Route path="data-quality" element={<Guarded><DataQuality /></Guarded>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
