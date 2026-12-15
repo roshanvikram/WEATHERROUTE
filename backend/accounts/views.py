@@ -11,8 +11,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import status
-from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -20,6 +19,7 @@ from rest_framework.throttling import SimpleRateThrottle
 
 from core.exceptions import WeatherRouteError
 
+from .models import AuthToken
 from .serializers import (LoginSerializer, PasswordChangeSerializer, ProfileSerializer, RegisterSerializer,
                           user_payload)
 
@@ -33,11 +33,12 @@ class AuthThrottle(SimpleRateThrottle):
 
 
 def _session(user, code=status.HTTP_200_OK):
-    token, _ = Token.objects.get_or_create(user=user)
+    token = AuthToken.issue(user)  # a new token per sign-in: each device signs out on its own
     return Response({"token": token.key, "user": user_payload(user)}, status=code)
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
 def register(request):
@@ -47,6 +48,7 @@ def register(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
 def login(request):
@@ -62,7 +64,7 @@ def login(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout(request):
-    Token.objects.filter(user=request.user).delete()
+    AuthToken.objects.filter(key=getattr(request.auth, "key", None)).delete()  # this device only
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -92,5 +94,5 @@ def change_password(request):
         raise ValidationError({"new_password": exc.messages})
     user.set_password(s.validated_data["new_password"])
     user.save(update_fields=["password"])
-    Token.objects.filter(user=user).delete()  # sign out other devices
+    AuthToken.objects.filter(user=user).delete()  # sign out every device, then issue this one a new token
     return _session(user)

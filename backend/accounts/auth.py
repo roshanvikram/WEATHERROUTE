@@ -2,7 +2,14 @@
 from __future__ import annotations
 
 from django.contrib.auth.models import AnonymousUser
-from rest_framework.authtoken.models import Token
+from rest_framework.authentication import TokenAuthentication
+
+from .models import AuthToken
+
+
+class DeviceTokenAuthentication(TokenAuthentication):
+    """`Authorization: Token <key>` checked against the per-sign-in AuthToken table."""
+    model = AuthToken
 
 
 def user_from_request(request):
@@ -10,7 +17,7 @@ def user_from_request(request):
     header = request.META.get("HTTP_AUTHORIZATION", "")
     parts = header.split()
     if len(parts) == 2 and parts[0].lower() == "token":
-        tok = Token.objects.select_related("user").filter(key=parts[1]).first()
+        tok = AuthToken.objects.select_related("user").filter(key=parts[1]).first()
         if tok and tok.user.is_active:
             return tok.user
     return AnonymousUser()

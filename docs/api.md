@@ -33,7 +33,7 @@ see trips created without a token.
 |---|---|---|
 | POST | `/api/auth/register/` | `{name, email, password}` → 201 `{token, user}`. Password rules: 8+ characters, not common, not only numbers, not like your name or email |
 | POST | `/api/auth/login/` | `{email, password}` → `{token, user}`; 401 `invalid_credentials` |
-| POST | `/api/auth/logout/` | Revokes the token (204) |
+| POST | `/api/auth/logout/` | Revokes this device's token (204); other devices stay signed in. Each sign-in gets its own token |
 | GET / PATCH | `/api/auth/me/` | The signed-in user; PATCH `{name}` renames |
 | POST | `/api/auth/password/` | `{current_password, new_password}` → new `{token, user}`; other sessions are signed out |
 

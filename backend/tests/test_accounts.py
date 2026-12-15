@@ -2,7 +2,7 @@ import json
 
 import pytest
 import responses
-from rest_framework.authtoken.models import Token
+from accounts.models import AuthToken
 from rest_framework.test import APIClient
 
 import ai.agents as agents_mod
@@ -42,14 +42,35 @@ def test_register_login_me_logout():
     bad = c.post("/api/auth/login/", {"email": "ana@example.com", "password": "wrong-password"}, format="json")
     assert bad.status_code == 401 and bad.json()["error"]["code"] == "invalid_credentials"
     ok = c.post("/api/auth/login/", {"email": "ANA@example.com", "password": PW}, format="json")
-    assert ok.status_code == 200 and ok.json()["token"] == body["token"]
+    assert ok.status_code == 200 and ok.json()["token"] != body["token"]  # one token per sign-in
 
     c.credentials(HTTP_AUTHORIZATION=f"Token {ok.json()['token']}")
     assert c.get("/api/auth/me/").json()["user"]["email"] == "ana@example.com"
     assert c.patch("/api/auth/me/", {"name": "Ana Driver"}, format="json").json()["user"]["name"] == "Ana Driver"
     assert c.post("/api/auth/logout/").status_code == 204
-    assert not Token.objects.exists()
+    assert not AuthToken.objects.filter(key=ok.json()["token"]).exists()
     assert c.get("/api/auth/me/").status_code == 401
+
+
+def test_sign_out_on_one_device_keeps_the_others_signed_in():
+    signup()
+    devices = []
+    for _ in range(2):
+        tok = APIClient().post("/api/auth/login/", {"email": "ana@example.com", "password": PW}, format="json").json()["token"]
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Token {tok}")
+        devices.append(c)
+    assert devices[0].post("/api/auth/logout/").status_code == 204
+    assert devices[0].get("/api/auth/me/").status_code == 401
+    assert devices[1].get("/api/auth/me/").status_code == 200
+
+
+def test_stale_token_never_blocks_signing_in_or_up():
+    stale = APIClient()
+    stale.credentials(HTTP_AUTHORIZATION="Token " + "x" * 40)
+    assert signup(stale).status_code == 201
+    r = stale.post("/api/auth/login/", {"email": "ana@example.com", "password": PW}, format="json")
+    assert r.status_code == 200 and r.json()["user"]["email"] == "ana@example.com"
 
 
 @pytest.mark.parametrize("override,field", [
@@ -81,6 +102,9 @@ def test_change_password_rotates_token():
     r = c.post("/api/auth/password/", {"current_password": PW, "new_password": "Another-Pass-77"}, format="json")
     assert r.status_code == 200 and r.json()["token"] != s["token"]
     assert c.get("/api/auth/me/").status_code == 401  # old token revoked
+    other = APIClient()
+    other.credentials(HTTP_AUTHORIZATION=f"Token {r.json()['token']}")
+    assert other.get("/api/auth/me/").status_code == 200  # the device that changed it stays signed in
     login = APIClient().post("/api/auth/login/", {"email": "ana@example.com", "password": "Another-Pass-77"},
                              format="json")
     assert login.status_code == 200
