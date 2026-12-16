@@ -138,6 +138,11 @@ GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").str
 # anthropic | groq. Empty: use whichever key is set (Claude first).
 AI_PROVIDER = os.getenv("AI_PROVIDER", "").strip().lower()
 OPEN_METEO_BASE_URL = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
+# Open-Meteo's free daily limit is per IP address. When it refuses this machine (or cannot be reached), forecasts
+# are fetched through another WeatherRoute server's relay instead, e.g. https://<site>/api/weather/relay/.
+# WEATHER_RELAY_TOKEN is the shared secret: a server with it set serves the relay; a client sends it. Empty: off.
+OPEN_METEO_FALLBACK_URL = os.getenv("OPEN_METEO_FALLBACK_URL", "").strip()
+WEATHER_RELAY_TOKEN = os.getenv("WEATHER_RELAY_TOKEN", "").strip()
 OPEN_METEO_GEOCODING_URL = os.getenv("OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com/v1/search")
 # Place search without a Mapbox token: "open-meteo" (worldwide) or "builtin" (offline list of US cities)
 GEOCODER = os.getenv("GEOCODER", "open-meteo").strip().lower()

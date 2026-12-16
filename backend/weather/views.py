@@ -2,13 +2,19 @@
 from datetime import datetime, timedelta, timezone
 
 from rest_framework import serializers
-from rest_framework.decorators import api_view
+import hmac
+
+from django.conf import settings
+from django.http import Http404
+from rest_framework.decorators import api_view, authentication_classes, throttle_classes
 from rest_framework.response import Response
 
 from core.exceptions import ServiceUnavailable
 from risk_engine.engine import assess
 
-from .services import SOURCE, OpenMeteoClient, floor_hour, horizon_end, hourly_series
+from core.http import get_json
+
+from .services import RELAY_PARAMS, SOURCE, OpenMeteoClient, floor_hour, horizon_end, hourly_series
 
 
 class PointQuerySerializer(serializers.Serializer):
@@ -46,3 +52,16 @@ def point_forecast(request):
                             "governing_factors": worst["governing_factors"]},
     })
 
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@throttle_classes([])
+def relay(request):
+    """GET /api/weather/relay/ — forward a forecast request to Open-Meteo, for another WeatherRoute server whose own
+    connection Open-Meteo refuses. Only with the shared X-Relay-Token; otherwise it does not exist (404)."""
+    token = settings.WEATHER_RELAY_TOKEN
+    if not token or not hmac.compare_digest(request.headers.get("X-Relay-Token", ""), token):
+        raise Http404
+    params = {k: request.query_params[k] for k in RELAY_PARAMS if k in request.query_params}
+    return Response(get_json("Open-Meteo", settings.OPEN_METEO_BASE_URL, params))

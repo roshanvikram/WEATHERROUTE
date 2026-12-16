@@ -50,13 +50,14 @@ def get_session() -> requests.Session:
     return _session
 
 
-def get_json(service: str, url: str, params: dict | None = None, *, redact: tuple[str, ...] = ("access_token", "apikey")):
+def get_json(service: str, url: str, params: dict | None = None, *, redact: tuple[str, ...] = ("access_token", "apikey"),
+             read_timeout: float | None = None, headers: dict | None = None):
     """GET a JSON document. Raises ExternalServiceError / ServiceUnavailable with a user-facing message."""
     started = time.monotonic()
     safe_params = {k: ("***" if k in redact else v) for k, v in (params or {}).items()}
     try:
-        resp = get_session().get(url, params=params,
-                                 timeout=(settings.HTTP_CONNECT_TIMEOUT, settings.HTTP_READ_TIMEOUT))
+        resp = get_session().get(url, params=params, headers=headers,
+                                 timeout=(settings.HTTP_CONNECT_TIMEOUT, read_timeout or settings.HTTP_READ_TIMEOUT))
     except requests.Timeout as exc:
         logger.warning("%s timeout url=%s", service, url)
         raise ServiceUnavailable(f"{service} did not respond in time. Please try again shortly.",

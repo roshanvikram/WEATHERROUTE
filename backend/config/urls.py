@@ -24,6 +24,7 @@ urlpatterns = [
     path("api/config/", core_views.app_config, name="config"),
     path("api/geocode/", routing_views.geocode, name="geocode"),
     path("api/weather/point/", weather_views.point_forecast, name="weather-point"),
+    path("api/weather/relay/", weather_views.relay, name="weather-relay"),
     path("api/risk/thresholds/", risk_views.thresholds, name="risk-thresholds"),
     path("api/risk/evaluate/", risk_views.evaluate, name="risk-evaluate"),
     path("api/analytics/summary/", analytics_views.summary, name="analytics-summary"),

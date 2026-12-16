@@ -195,3 +195,41 @@ def test_daily_limit_is_reported_at_once_not_waited_out():
     out = client.fetch([(40 + i, -100.0) for i in range(6)], date(2026, 12, 16), date(2026, 12, 17))
     assert len(responses.calls) == 1
     assert all("daily request limit" in pf.error for pf in out)
+
+
+RELAY = "https://relay.example.test/api/weather/relay/"
+
+
+@responses.activate
+def test_refused_connection_uses_the_relay_and_then_skips_the_main_host(settings):
+    settings.OPEN_METEO_FALLBACK_URL, settings.WEATHER_RELAY_TOKEN = RELAY, "s3cret"
+    start = date(2026, 12, 16)
+    responses.add(responses.GET, URL, status=429, json={"reason": "Daily API request limit exceeded.", "error": True})
+    responses.add(responses.GET, RELAY, json=om_location(40, -100, start, 24))
+    client = OpenMeteoClient()
+    assert client.fetch([(40, -100)], start, start)[0].error is None
+    assert client.fetch([(41, -100)], start, start)[0].error is None   # main host is not asked again for a while
+    assert [c.request.url.split("?")[0] for c in responses.calls] == [URL, RELAY, RELAY]
+    assert responses.calls[1].request.headers["X-Relay-Token"] == "s3cret"
+
+
+@responses.activate
+def test_a_bad_request_does_not_use_the_relay(settings):
+    settings.OPEN_METEO_FALLBACK_URL = RELAY
+    responses.add(responses.GET, URL, status=400, json={"reason": "Bad latitude", "error": True})
+    pf = OpenMeteoClient().fetch([(40, -100)], date(2026, 12, 16), date(2026, 12, 16))[0]
+    assert "Bad latitude" in pf.error and len(responses.calls) == 1
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_relay_needs_the_token_and_forwards_only_forecast_params(settings, client):
+    settings.WEATHER_RELAY_TOKEN = ""
+    assert client.get("/api/weather/relay/?latitude=40&longitude=-100").status_code == 404   # off when unset
+    settings.WEATHER_RELAY_TOKEN = "s3cret"
+    assert client.get("/api/weather/relay/?latitude=40&longitude=-100", HTTP_X_RELAY_TOKEN="wrong").status_code == 404
+    responses.add(responses.GET, URL, json=om_location(40, -100, date(2026, 12, 16), 24))
+    r = client.get("/api/weather/relay/?latitude=40&longitude=-100&apikey=x&evil=1", HTTP_X_RELAY_TOKEN="s3cret")
+    assert r.status_code == 200 and r.json()["latitude"] == 40
+    sent = parse_qs(urlparse(responses.calls[0].request.url).query)
+    assert set(sent) == {"latitude", "longitude"}
