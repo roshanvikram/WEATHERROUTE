@@ -123,8 +123,13 @@ class OpenMeteoClient:
                 fetched = self._request(batch, start, end)
             except ExternalServiceError as exc:
                 logger.warning("weather batch failed size=%s err=%s", len(batch), exc.message)
-                for p in batch:
+                # Unreachable, timed out or rate-limited: every remaining batch would fail the same way after more
+                # waiting. Mark them all and stop.
+                network_down = exc.error_code.endswith(("_unreachable", "_timeout", "_rate_limited", "_daily_limit"))
+                for p in (to_fetch[i:] if network_down else batch):
                     results[p] = PointForecast(p[0], p[1], error=exc.message)
+                if network_down:
+                    break
                 continue
             for p, pf in zip(batch, fetched):
                 results[p] = pf

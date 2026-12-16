@@ -157,3 +157,41 @@ def test_retry_policy_retries_server_errors(settings):
     responses.add(responses.GET, URL, status=200, json={"ok": True})
     assert core.http.get_json("Open-Meteo", URL) == {"ok": True}
     assert len(responses.calls) == 3
+
+
+@responses.activate
+def test_unreachable_weather_service_stops_after_first_batch():
+    """When the network is down, don't spend minutes failing every batch: mark all points and stop."""
+    responses.add(responses.GET, URL, body=requests.ConnectionError("Failed to resolve 'api.open-meteo.com'"))
+    client = OpenMeteoClient(batch_size=2)
+    points = [(40 + i, -100.0) for i in range(6)]          # 3 batches
+    out = client.fetch(points, date(2026, 12, 16), date(2026, 12, 17))
+    assert len(responses.calls) == 1
+    assert all(pf.error and "Could not reach" in pf.error for pf in out)
+
+
+def test_dns_failure_is_not_retried(settings):
+    from urllib3.exceptions import MaxRetryError, NameResolutionError
+
+    import core.http
+    settings.HTTP_MAX_RETRIES = 3
+    core.http._session = None
+    retry = core.http.get_session().get_adapter("https://x").max_retries
+    with pytest.raises(MaxRetryError):
+        retry.increment("GET", "/", error=NameResolutionError("api.open-meteo.com", None, OSError("nodename")))
+    # other connection errors still get their retries
+    from urllib3.exceptions import ProtocolError
+    assert retry.increment("GET", "/", error=ProtocolError("reset")).total == 2
+
+
+@responses.activate
+def test_daily_limit_is_reported_at_once_not_waited_out():
+    """Open-Meteo's daily limit sends Retry-After of many hours; the request must fail fast with a clear message."""
+    responses.add(responses.GET, URL, status=429, headers={"Retry-After": "62251"},
+                  json={"reason": "Daily API request limit exceeded. Please try again tomorrow.", "error": True})
+    import core.http
+    core.http._session = None
+    client = OpenMeteoClient(batch_size=2)
+    out = client.fetch([(40 + i, -100.0) for i in range(6)], date(2026, 12, 16), date(2026, 12, 17))
+    assert len(responses.calls) == 1
+    assert all("daily request limit" in pf.error for pf in out)

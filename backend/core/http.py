@@ -7,6 +7,7 @@ import time
 import requests
 from django.conf import settings
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import MaxRetryError, NameResolutionError
 from urllib3.util.retry import Retry
 
 from .exceptions import ExternalServiceError, ServiceUnavailable
@@ -16,12 +17,29 @@ logger = logging.getLogger("weatherroute.http")
 _session: requests.Session | None = None
 
 
+class _Retry(Retry):
+    """Retry, except when the host name cannot be looked up: that means the network or DNS is down, a retry a
+    moment later fails the same way, and each failed lookup can hang for ~30 s."""
+
+    def increment(self, method=None, url=None, response=None, error=None, _pool=None, _stacktrace=None):
+        if isinstance(error, NameResolutionError):
+            raise MaxRetryError(_pool, url, error) from error
+        return super().increment(method, url, response, error, _pool, _stacktrace)
+
+    def parse_retry_after(self, retry_after: str) -> float:
+        # A server can ask for hours (Open-Meteo's daily limit sends ~17 h). Never block a request on that.
+        return min(super().parse_retry_after(retry_after), MAX_RETRY_AFTER_SECONDS)
+
+
+MAX_RETRY_AFTER_SECONDS = 5.0
+
+
 def get_session() -> requests.Session:
     global _session
     if _session is None:
-        retry = Retry(
+        retry = _Retry(
             total=settings.HTTP_MAX_RETRIES, connect=settings.HTTP_MAX_RETRIES, read=settings.HTTP_MAX_RETRIES,
-            backoff_factor=0.5, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset({"GET"}),
+            backoff_factor=0.5, status_forcelist=(500, 502, 503, 504),  # 429 is reported, never retried allowed_methods=frozenset({"GET"}),
             respect_retry_after_header=True, raise_on_status=False,
         )
         s = requests.Session()
@@ -63,8 +81,13 @@ def get_json(service: str, url: str, params: dict | None = None, *, redact: tupl
                                        "Check the configured access token.", code=f"{_slug(service)}_auth",
                                        details={"status": resp.status_code, "reason": reason})
         if resp.status_code == 429:
-            raise ServiceUnavailable(f"{service} rate limit reached. Please wait a minute and retry.",
-                                     code=f"{_slug(service)}_rate_limited", details={"status": 429})
+            daily = "daily" in str(reason or "").lower()
+            raise ServiceUnavailable(
+                f"{service} daily request limit is used up for this internet connection; it resets within 24 hours. "
+                "Try another network, or use the deployed site." if daily else
+                f"{service} rate limit reached. Please wait a minute and retry.",
+                code=f"{_slug(service)}_{'daily_limit' if daily else 'rate_limited'}",
+                details={"status": 429, "reason": reason})
         exc_cls = ServiceUnavailable if resp.status_code >= 500 else ExternalServiceError
         raise exc_cls(f"{service} returned an error ({resp.status_code}){': ' + str(reason) if reason else ''}.",
                       code=f"{_slug(service)}_error", details={"status": resp.status_code, "reason": reason})

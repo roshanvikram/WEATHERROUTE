@@ -82,8 +82,8 @@ def analyze_trip(req: TripRequest, *, provider=None, weather_client: OpenMeteoCl
         start_d, end_d, series_hours = window
         forecasts = weather_client.fetch(all_points, start_d, end_d)
         if forecasts and all(f.error for f in forecasts):
-            raise ServiceUnavailable("Weather forecasts are unavailable right now, so route risk cannot be assessed. "
-                                     "Please try again in a few minutes.", code="weather_unavailable",
+            raise ServiceUnavailable("Weather forecasts are unavailable, so route risk cannot be assessed. "
+                                     f"{forecasts[0].error}", code="weather_unavailable",
                                      details={"reason": forecasts[0].error})
         failed = sum(1 for f in forecasts if f.error)
         if failed:
