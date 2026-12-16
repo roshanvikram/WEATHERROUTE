@@ -13,7 +13,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from core.exceptions import ExternalServiceError, ServiceUnavailable
-from core.http import get_json
+from weather.services import forecast_json
 
 PAST_DAYS = 92
 FORECAST_DAYS = 16
@@ -50,7 +50,7 @@ def fetch_live(lat: float, lon: float, *, now: datetime | None = None) -> LiveSe
                   "wind_speed_unit": "kmh", "precipitation_unit": "mm", "temperature_unit": "celsius"}
         if settings.OPEN_METEO_API_KEY:
             params["apikey"] = settings.OPEN_METEO_API_KEY
-        raw = get_json("Open-Meteo", settings.OPEN_METEO_BASE_URL, params)
+        raw = forecast_json(params)
         units = raw.get("hourly_units") or {}
         for var, unit in EXPECTED_UNITS.items():
             if var in units and units[var] != unit:

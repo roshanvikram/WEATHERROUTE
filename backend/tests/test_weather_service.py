@@ -233,3 +233,15 @@ def test_relay_needs_the_token_and_forwards_only_forecast_params(settings, clien
     assert r.status_code == 200 and r.json()["latitude"] == 40
     sent = parse_qs(urlparse(responses.calls[0].request.url).query)
     assert set(sent) == {"latitude", "longitude"}
+
+
+@responses.activate
+def test_deep_learning_lab_data_also_uses_the_relay(settings):
+    from deep.data import fetch_live
+    settings.OPEN_METEO_FALLBACK_URL, settings.WEATHER_RELAY_TOKEN = RELAY, "s3cret"
+    responses.add(responses.GET, URL, status=429, json={"reason": "Daily API request limit exceeded.", "error": True})
+    responses.add(responses.GET, RELAY, status=500, json={"reason": "stop here"})
+    with pytest.raises(ExternalServiceError):
+        fetch_live(11.0, 77.0)
+    sent = parse_qs(urlparse(responses.calls[1].request.url).query)
+    assert responses.calls[1].request.url.startswith(RELAY) and "past_days" in sent and "forecast_days" in sent

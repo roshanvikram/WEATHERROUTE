@@ -95,10 +95,32 @@ def _round_point(lat: float, lon: float) -> tuple[float, float]:
 # When the main forecast host refuses this connection, skip it for a while instead of paying for a refusal (which
 # can itself take ~20 s) on every request. Kept in the shared cache so restarts and other workers know too.
 _BLOCK_KEY = "om:primary-blocked"
-PRIMARY_BLOCK_SECONDS = {"_daily_limit": 60 * 60}   # by error code suffix; anything else: 10 minutes
+# by error code suffix; anything else: 10 minutes. A daily limit resets at most 24 h later; asking again every few
+# hours costs one slow refusal and finds out sooner when it has reset.
+PRIMARY_BLOCK_SECONDS = {"_daily_limit": 6 * 60 * 60}
 _FALLBACK_CODES = ("_unreachable", "_timeout", "_rate_limited", "_daily_limit")
-RELAY_PARAMS = ("latitude", "longitude", "hourly", "timezone", "start_date", "end_date", "wind_speed_unit",
-                "precipitation_unit", "temperature_unit")
+# The relay may be a serverless site that was asleep: its first answer can take 30-40 s. Wait for it once rather
+# than time out and start over.
+RELAY_READ_TIMEOUT = 90.0
+RELAY_PARAMS = ("latitude", "longitude", "hourly", "timezone", "start_date", "end_date", "past_days",
+                "forecast_days", "wind_speed_unit", "precipitation_unit", "temperature_unit")
+
+
+def forecast_json(params: dict, base_url: str | None = None):
+    """GET an Open-Meteo forecast; if Open-Meteo refuses this connection or cannot be reached, through the relay."""
+    base_url = base_url or settings.OPEN_METEO_BASE_URL
+    fallback = settings.OPEN_METEO_FALLBACK_URL
+    if not (fallback and cache.get(_BLOCK_KEY)):
+        try:
+            return get_json("Open-Meteo", base_url, params)
+        except ExternalServiceError as exc:
+            if not fallback or not exc.error_code.endswith(_FALLBACK_CODES):
+                raise
+            logger.warning("Open-Meteo refused or unreachable (%s); using the relay", exc.error_code)
+            seconds = next((v for k, v in PRIMARY_BLOCK_SECONDS.items() if exc.error_code.endswith(k)), 600)
+            cache.set(_BLOCK_KEY, exc.error_code, seconds)
+    return get_json("Open-Meteo", fallback, {k: v for k, v in params.items() if k in RELAY_PARAMS},
+                    read_timeout=RELAY_READ_TIMEOUT, headers={"X-Relay-Token": settings.WEATHER_RELAY_TOKEN})
 
 
 def _cache_key(lat: float, lon: float, start: date, end: date) -> str:
@@ -155,7 +177,8 @@ class OpenMeteoClient:
         }
         if settings.OPEN_METEO_API_KEY:
             params["apikey"] = settings.OPEN_METEO_API_KEY
-        data = self._get(params, end)
+        self.requests_made += 1
+        data = forecast_json(params, self.base_url)
         items = data if isinstance(data, list) else [data]
         if len(items) != len(batch):
             raise ExternalServiceError("Open-Meteo returned a different number of locations than requested.",
@@ -168,23 +191,6 @@ class OpenMeteoClient:
             times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly.get("time", [])]
             out.append(PointForecast(lat, lon, times, {v: hourly.get(v) for v in HOURLY_VARIABLES}))
         return out
-
-    def _get(self, params: dict, end: date):
-        """GET from Open-Meteo; if it refuses this connection or cannot be reached, through the relay."""
-        fallback = settings.OPEN_METEO_FALLBACK_URL
-        if not (fallback and cache.get(_BLOCK_KEY)):
-            self.requests_made += 1
-            try:
-                return get_json("Open-Meteo", self.base_url, params)
-            except ExternalServiceError as exc:
-                if not fallback or not exc.error_code.endswith(_FALLBACK_CODES):
-                    raise
-                logger.warning("Open-Meteo refused or unreachable (%s); using the relay", exc.error_code)
-                seconds = next((v for k, v in PRIMARY_BLOCK_SECONDS.items() if exc.error_code.endswith(k)), 600)
-                cache.set(_BLOCK_KEY, exc.error_code, seconds)
-        self.requests_made += 1
-        return get_json("Open-Meteo", fallback, {k: v for k, v in params.items() if k in RELAY_PARAMS},
-                        read_timeout=30, headers={"X-Relay-Token": settings.WEATHER_RELAY_TOKEN})
 
     @staticmethod
     def _check_units(units: dict):
