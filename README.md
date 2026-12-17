@@ -140,7 +140,7 @@ npx vercel deploy --prod
 
 | | With credentials | Without credentials |
 |---|---|---|
-| Routes | Mapbox Directions, up to 3 real alternatives (never padded) | **Demo**: 3 synthetic corridors between the *real* origin and destination, labelled “Demo routes” everywhere |
+| Routes | Mapbox Directions, up to 3 real alternatives (never padded) | **OSRM** (free, OpenStreetMap roads, no key): real road routes; missing alternatives are real-road routes through a point off to each side. Only if OSRM is unreachable: 3 synthetic corridors, labelled “Demo routes” everywhere |
 | Place search | Mapbox Geocoding, worldwide | **Live, worldwide**: Open-Meteo Geocoding (GeoNames, no key). Only if that is unreachable: built-in list of ~70 US cities, labelled Demo |
 | Trip length | Whatever Mapbox can route | Demo corridors refuse trips over 3,500 straight-line miles (no intercontinental “routes” across oceans) |
 | Map | Mapbox GL JS (`MAPBOX_PUBLIC_TOKEN`) | MapLibre GL + OpenStreetMap tiles, labelled “Demo basemap” |
@@ -150,7 +150,8 @@ npx vercel deploy --prod
 
 Set `MAPBOX_ACCESS_TOKEN` (server, for Directions/Geocoding) and `MAPBOX_PUBLIC_TOKEN`
 (a public `pk.` token for the browser map) in `backend/.env` to switch to live routing.
-`FORCE_DEMO_ROUTING=true` keeps demo routing even when a token is set.
+`FORCE_DEMO_ROUTING=true` keeps demo routing even when a token is set. `OSRM_BASE_URL` picks the OSRM server
+(default: the public `https://router.project-osrm.org`, meant for light use; empty turns OSRM off).
 `GET /api/config/` reports which mode is active; the UI shows it in the sidebar and on every analysis.
 
 ## Risk policy (exact thresholds)

@@ -11,6 +11,7 @@ import { useTrip } from '../hooks/useTrip'
 import { fmtDateTime, fmtDuration, fmtLbs, fmtMiles, fmtNum, shortPlace } from '../lib/format'
 import { routeColor, routeLetter } from '../lib/risk'
 import type { Checkpoint, Outcome, Trip } from '../lib/types'
+import { routingLabel } from '../lib/routing'
 
 const OUTCOME: Record<Outcome, { icon: typeof CheckCircle2; tone: string; label: string }> = {
   SAFE_ROUTE_FOUND: { icon: CheckCircle2, tone: 'border-[#0aac23]/30 bg-[#f1faf2]', label: 'Safe route found' },
@@ -22,7 +23,7 @@ export function TripHeader({ trip, page }: { trip: Trip; page: 'analysis' | 'wea
   return (
     <PageHeader
       eyebrow={<div className="flex flex-wrap items-center gap-2">
-        <SourceBadge demo={trip.routing_source === 'demo'} label={trip.routing_source === 'demo' ? 'Demo routes' : 'Mapbox routes'} />
+        <SourceBadge demo={trip.routing_source === 'demo'} label={routingLabel(trip.routing_source)} />
         <SourceBadge demo={false} label={trip.weather_source === 'open-meteo' ? 'Live forecast' : `Weather: ${trip.weather_source}`} />
       </div>}
       title={`${shortPlace(trip.origin_label)} → ${shortPlace(trip.destination_label)}`}

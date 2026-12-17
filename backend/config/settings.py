@@ -155,6 +155,8 @@ ROUTE_CACHE_SECONDS = int(os.getenv("ROUTE_CACHE_SECONDS", "21600"))
 GEOCODE_CACHE_SECONDS = int(os.getenv("GEOCODE_CACHE_SECONDS", "86400"))
 WEATHER_BATCH_SIZE = int(os.getenv("WEATHER_BATCH_SIZE", "50"))
 # Demo routing is used only when no Mapbox token is configured (or when explicitly forced).
+# Real road routes without a Mapbox token: an OSRM server (the public demo server by default). Empty: demo routes.
+OSRM_BASE_URL = os.getenv("OSRM_BASE_URL", "https://router.project-osrm.org").strip()
 FORCE_DEMO_ROUTING = env_bool("FORCE_DEMO_ROUTING", False)
 
 DATASET_PROCESSED_DIR = Path(os.getenv("DATASET_PROCESSED_DIR", str(REPO_ROOT / "data" / "processed")))

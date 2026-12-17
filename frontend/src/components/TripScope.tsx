@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { fmtDateTime, shortPlace } from '../lib/format'
 import type { Trip, TripListItem } from '../lib/types'
 import { EmptyState, ErrorBanner, PageHeader, PageSkeleton, SourceBadge } from './ui'
+import { routingLabel } from '../lib/routing'
 
 /** Picker over saved analyses; navigates to `${base}/${id}`. */
 export function TripPicker({ base, current }: { base: string; current?: string | null }) {
@@ -37,7 +38,7 @@ export default function TripScope({ base, title, subtitle, children, actions }: 
   const header = (
     <PageHeader title={title} subtitle={subtitle}
       eyebrow={trip ? <div className="flex flex-wrap gap-1.5">
-        <SourceBadge demo={trip.routing_source === 'demo'} label={trip.routing_source === 'demo' ? 'Demo routes' : 'Mapbox routes'} />
+        <SourceBadge demo={trip.routing_source === 'demo'} label={routingLabel(trip.routing_source)} />
         <SourceBadge demo={false} label="Live forecast" /></div> : undefined}
       actions={<>{trip && actions?.(trip)}<TripPicker base={base} current={id} /></>} />
   )

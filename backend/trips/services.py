@@ -58,8 +58,8 @@ def analyze_trip(req: TripRequest, *, provider=None, weather_client: OpenMeteoCl
 
     options = provider.routes((req.origin_lon, req.origin_lat), (req.destination_lon, req.destination_lat))
     if provider.source == "demo":
-        warnings.append("Demo routing: no Mapbox token is configured, so the three corridors are synthetic lines "
-                        "between the real origin and destination. Weather along them is still the live forecast.")
+        warnings.append("Demo routing: no road-routing service could be used, so the three corridors are synthetic "
+                        "lines between the real origin and destination. Weather along them is still the live forecast.")
     if len(options) < 3:
         warnings.append(f"The routing service returned {len(options)} route{'s' if len(options) != 1 else ''} "
                         "for this trip; no additional alternatives were invented.")

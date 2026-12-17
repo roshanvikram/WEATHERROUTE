@@ -5,6 +5,7 @@ import { checkpointsCsv, download, slug } from '../../lib/export'
 import { fmtDateTime, fmtDuration, fmtLbs, fmtMiles, fmtNum } from '../../lib/format'
 import { LEVELS, routeColor, routeLetter } from '../../lib/risk'
 import type { Trip } from '../../lib/types'
+import { routingLabel } from '../../lib/routing'
 
 const OUTCOME = { SAFE_ROUTE_FOUND: 'Safe route found', RECOMMENDED_WITH_CAVEATS: 'Recommended with caveats', NO_SAFE_ROUTE: 'No safe route' } as const
 
@@ -33,7 +34,7 @@ function Body({ trip }: { trip: Trip }) {
         <div className="border-b border-line p-6">
           <div className="label">Trip weather brief · generated {fmtDateTime(new Date().toISOString())}</div>
           <h2 className="mt-2 text-2xl font-extrabold">{trip.origin_label} → {trip.destination_label}</h2>
-          <div className="mt-1 text-[13px] text-ink-soft">Departs {fmtDateTime(trip.departure_at)} · {fmtLbs(trip.load_lbs)} · checkpoints every {trip.interval_miles} mi · routing: {trip.routing_source === 'demo' ? 'DEMO (synthetic corridors)' : 'Mapbox'} · weather: live Open-Meteo forecast</div>
+          <div className="mt-1 text-[13px] text-ink-soft">Departs {fmtDateTime(trip.departure_at)} · {fmtLbs(trip.load_lbs)} · checkpoints every {trip.interval_miles} mi · routing: {routingLabel(trip.routing_source, true)} · weather: live Open-Meteo forecast</div>
         </div>
         <div className="space-y-6 p-6">
           <section>

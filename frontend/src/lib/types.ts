@@ -57,7 +57,7 @@ export interface Trip {
   origin_label: string; origin_lat: number; origin_lon: number
   destination_label: string; destination_lat: number; destination_lon: number
   departure_at: string; load_lbs: number; interval_miles: number
-  routing_source: 'mapbox' | 'demo'; weather_source: string
+  routing_source: 'mapbox' | 'osrm' | 'demo'; weather_source: string
   outcome: Outcome; warnings: string[]; created_at: string
   recommendation: { outcome: Outcome; recommended_route: number | null; headline: string; explanation: string;
     ranking: RankingEntry[]; created_at: string }

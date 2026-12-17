@@ -7,6 +7,7 @@ import { useAsync } from '../hooks/useAsync'
 import { api } from '../lib/api'
 import { fmtDate, fmtDateTime, fmtDuration, fmtLbs, fmtMiles, shortPlace } from '../lib/format'
 import type { Outcome } from '../lib/types'
+import { routingLabel } from '../lib/routing'
 
 const OUTCOME_LABEL: Record<Outcome, { text: string; tone: string }> = {
   SAFE_ROUTE_FOUND: { text: 'Safe route', tone: 'bg-[#e8f7eb] text-[#067a18]' },
@@ -81,7 +82,7 @@ export default function History() {
                       onClick={() => { setLastTripId(t.id); navigate(`/app/analysis/${t.id}`) }}>
                       <td className="px-4 py-3">
                         <div className="font-bold">{shortPlace(t.origin_label)} → {shortPlace(t.destination_label)}</div>
-                        <div className="mt-1"><SourceBadge demo={t.routing_source === 'demo'} label={t.routing_source === 'demo' ? 'Demo routes' : 'Mapbox'} /></div>
+                        <div className="mt-1"><SourceBadge demo={t.routing_source === 'demo'} label={routingLabel(t.routing_source)} /></div>
                       </td>
                       <td className="px-4 py-3 tabular">{fmtDateTime(t.departure_at)}</td>
                       <td className="px-4 py-3 tabular">{fmtLbs(t.load_lbs)}</td>

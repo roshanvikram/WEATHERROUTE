@@ -82,7 +82,7 @@ function DataSources() {
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border border-white/80 bg-white/50 px-3 py-2 backdrop-blur" title="Data sources in use">
       <span className="relative flex h-1.5 w-1.5 shrink-0"><span className="absolute inset-0 rounded-full bg-[#3fd8c0] animate-ping-soft" /><span className="relative h-1.5 w-1.5 rounded-full bg-[#3fd8c0]" /></span>
-      <SourceBadge demo={config.routing.is_demo} label={config.routing.is_demo ? 'Demo' : 'Mapbox'} />
+      <SourceBadge demo={config.routing.is_demo} label={config.routing.is_demo ? 'Demo' : config.routing.source === 'osrm' ? 'OSRM roads' : 'Mapbox'} />
       <SourceBadge demo={false} label="Open-Meteo" />
     </div>
   )

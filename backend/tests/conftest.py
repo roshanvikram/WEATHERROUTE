@@ -9,6 +9,7 @@ def _isolated_settings(settings):
     settings.GROQ_API_KEY = ""   # tests never call a real AI service
     settings.AI_PROVIDER = ""
     settings.FORCE_DEMO_ROUTING = False
+    settings.OSRM_BASE_URL = ""   # tests opt in to OSRM routing
     settings.GEOCODER = "builtin"  # tests never hit the live geocoder unless they opt in
     settings.HTTP_MAX_RETRIES = 0
     settings.OPEN_METEO_FALLBACK_URL = ""   # tests opt in to the relay
