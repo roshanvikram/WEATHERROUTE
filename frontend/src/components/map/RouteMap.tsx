@@ -217,8 +217,9 @@ export default function RouteMap({ routes, selectedIndex, onSelectRoute, onSelec
       let color = riskStyle(cp.risk.overall).color
       let weight = 0
       if (heat) {
-        const v = valueAt(cp, heat.hour, heat.metric)
-        const lvl = cp.hourly_series[heat.hour]?.level ?? null
+        const h = Math.floor(heat.hour)
+        const v = valueAt(cp, h, heat.metric)
+        const lvl = cp.hourly_series[h]?.level ?? null
         color = RISK[levelToLabel(lvl)].color
         weight = v == null ? 0 : heat.metric === 'risk' ? Math.max(0, (v - 1) / 4) : Math.min(1, v / METRIC_MAX[heat.metric])
       }
@@ -251,26 +252,58 @@ export default function RouteMap({ routes, selectedIndex, onSelectRoute, onSelec
     return () => { map.off('wr:checkpoint' as 'click', handler as unknown as (e: mapboxgl.MapMouseEvent) => void) }
   }, [ready, selected])
 
-  // ---- truck position at the heat hour ----
+  // ---- truck position at the heat hour: glides along the road geometry, by the checkpoint ETAs ----
+  const roadMiles = useMemo(() => {
+    const g = selected?.geometry ?? []
+    const out = [0]
+    for (let i = 1; i < g.length; i++) {
+      const [lo1, la1] = g[i - 1], [lo2, la2] = g[i]
+      const k = Math.cos(((la1 + la2) / 2) * Math.PI / 180)
+      out.push(out[i - 1] + Math.hypot((lo2 - lo1) * k, la2 - la1) * 69.09)
+    }
+    return out
+  }, [selected])
+
+  const truckAt = useMemo((): [number, number] | null => {
+    if (!heat || !selected || !selected.checkpoints.length || selected.geometry.length < 2) return null
+    const cps = selected.checkpoints
+    const t = new Date(heat.departure).getTime() + heat.hour * 3600_000
+    let mile: number
+    if (t >= new Date(cps[cps.length - 1].eta).getTime()) mile = cps[cps.length - 1].distance_miles
+    else {
+      let i = cps.findIndex((c) => new Date(c.eta).getTime() >= t)
+      if (i <= 0) i = 1
+      const a = cps[i - 1], b = cps[i]
+      const ta = new Date(a.eta).getTime(), tb = new Date(b.eta).getTime()
+      const f = tb > ta ? Math.min(1, Math.max(0, (t - ta) / (tb - ta))) : 0
+      mile = a.distance_miles + (b.distance_miles - a.distance_miles) * f
+    }
+    // checkpoint miles and drawn-line miles can differ slightly: place by share of the whole route
+    const total = cps[cps.length - 1].distance_miles || 1
+    const target = (mile / total) * roadMiles[roadMiles.length - 1]
+    let j = roadMiles.findIndex((m) => m >= target)
+    if (j <= 0) return selected.geometry[j === 0 ? 0 : selected.geometry.length - 1] as [number, number]
+    const m0 = roadMiles[j - 1], m1 = roadMiles[j]
+    const f = m1 > m0 ? (target - m0) / (m1 - m0) : 0
+    const [lo1, la1] = selected.geometry[j - 1], [lo2, la2] = selected.geometry[j]
+    return [lo1 + (lo2 - lo1) * f, la1 + (la2 - la1) * f]
+  }, [heat, selected, roadMiles])
+
   useEffect(() => {
     const map = mapRef.current
-    truckRef.current?.remove()
-    truckRef.current = null
-    if (!map || !ready || !heat || !selected) return
-    const t = new Date(heat.departure).getTime() + heat.hour * 3600_000
-    const cps = selected.checkpoints
-    const last = cps[cps.length - 1]
-    if (!cps.length || t > new Date(last.eta).getTime()) return
-    let i = cps.findIndex((c) => new Date(c.eta).getTime() >= t)
-    if (i <= 0) i = 1
-    const a = cps[i - 1], b = cps[i]
-    const ta = new Date(a.eta).getTime(), tb = new Date(b.eta).getTime()
-    const f = tb > ta ? Math.min(1, Math.max(0, (t - ta) / (tb - ta))) : 0
-    const el = document.createElement('div')
-    el.innerHTML = `<div title="Expected truck position" style="width:22px;height:22px;border-radius:7px;background:#0b1b33;border:3px solid #fff;box-shadow:0 6px 16px rgba(11,27,51,.35);display:grid;place-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/></svg></div>`
-    truckRef.current = new libRef.current!.Marker({ element: el })
-      .setLngLat([a.longitude + (b.longitude - a.longitude) * f, a.latitude + (b.latitude - a.latitude) * f]).addTo(map)
-  }, [ready, heat, selected])
+    if (!map || !ready || !truckAt) {
+      truckRef.current?.remove()
+      truckRef.current = null
+      return
+    }
+    if (!truckRef.current) {
+      const el = document.createElement('div')
+      el.innerHTML = `<div title="Expected truck position" style="position:relative;width:34px;height:34px"><span class="animate-ping" style="position:absolute;inset:0;border-radius:10px;background:rgba(14,165,233,.45)"></span><div style="position:absolute;inset:0;border-radius:10px;background:#0b1b33;border:3px solid #fff;box-shadow:0 6px 18px rgba(11,27,51,.45);display:grid;place-items:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></div></div>`
+      truckRef.current = new libRef.current!.Marker({ element: el }).setLngLat(truckAt).addTo(map)
+    } else truckRef.current.setLngLat(truckAt)
+  }, [ready, truckAt])
+
+  useEffect(() => () => { truckRef.current?.remove(); truckRef.current = null }, [])
 
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-line bg-[#eef2f7] ${className}`}>

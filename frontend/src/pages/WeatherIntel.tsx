@@ -80,25 +80,43 @@ export default function WeatherIntel() {
     setHour(0)
   }, [trip])
 
+  const route = useMemo(() => trip?.routes.find((r) => r.index === selected) ?? trip?.routes[0], [trip, selected])
+  // Play animates the drive: departure until an hour after the truck arrives (at most the 48 h timeline).
+  const playEnd = useMemo(() => {
+    if (!trip || !route) return MAX_HOUR
+    const h = (new Date(route.eta).getTime() - new Date(trip.departure_at).getTime()) / 3600_000
+    return Math.min(MAX_HOUR, Math.max(2, Math.ceil(h) + 1))
+  }, [trip, route])
+  const hourIdx = Math.floor(hour)
+  const hourText = Number.isInteger(hour) ? String(hour) : hour.toFixed(1)
+
   useEffect(() => {
     if (!playing) return
-    const t = window.setInterval(() => setHour((h) => (h >= MAX_HOUR ? 0 : h + 1)), 700)
+    const step = playEnd / 120          // the whole drive plays in about 12 seconds
+    const t = window.setInterval(() => setHour((h) => {
+      const next = Math.min(playEnd, h + step)
+      if (next >= playEnd) setPlaying(false)
+      return next
+    }), 100)
     return () => window.clearInterval(t)
-  }, [playing])
+  }, [playing, playEnd])
 
-  const route = useMemo(() => trip?.routes.find((r) => r.index === selected) ?? trip?.routes[0], [trip, selected])
+  const togglePlay = () => {
+    if (!playing && hour >= playEnd) setHour(0)   // play again from departure
+    setPlaying((p) => !p)
+  }
 
   const snapshot = useMemo(() => {
     if (!route) return null
-    const pts = route.checkpoints.map((c) => ({ c, p: c.hourly_series[hour] }))
+    const pts = route.checkpoints.map((c) => ({ c, p: c.hourly_series[hourIdx] }))
     const avail = pts.filter((x) => x.p && x.p.wind_mph != null)
     const counts = Object.fromEntries([...LEVELS, 'UNKNOWN'].map((l) => [l, 0])) as Record<string, number>
     pts.forEach(({ p }) => { counts[levelToLabel(p?.level ?? null)] += 1 })
     const max = (k: 'wind_mph' | 'gust_mph' | 'rain_in_hr' | 'snow_in_hr') =>
       avail.length ? Math.max(...avail.map((x) => x.p[k] ?? 0)) : null
-    return { time: route.checkpoints[0]?.hourly_series[hour]?.t, available: avail.length, total: pts.length, counts,
+    return { time: route.checkpoints[0]?.hourly_series[hourIdx]?.t, available: avail.length, total: pts.length, counts,
       maxWind: max('wind_mph'), maxGust: max('gust_mph'), maxRain: max('rain_in_hr'), maxSnow: max('snow_in_hr') }
-  }, [route, hour])
+  }, [route, hourIdx])
 
   if (!id) return (
     <div>
@@ -138,19 +156,19 @@ export default function WeatherIntel() {
           </div>
         </div>
         <div className="mt-5 flex items-center gap-4">
-          <button onClick={() => setPlaying((p) => !p)} className="btn-secondary !px-3" aria-label={playing ? 'Pause' : 'Play forecast animation'}>
+          <button onClick={togglePlay} className="btn-secondary !px-3" aria-label={playing ? 'Pause' : 'Play the drive'} title={playing ? 'Pause' : 'Play the drive'}>
             {playing ? <Pause size={16} /> : <Play size={16} />}
           </button>
           <div className="flex-1">
-            <input type="range" className="slider" min={0} max={MAX_HOUR} step={1} value={hour}
+            <input type="range" className="slider" min={0} max={MAX_HOUR} step={0.25} value={hour}
               onChange={(e) => { setHour(Number(e.target.value)); setPlaying(false) }} aria-label="Forecast hour after departure"
-              aria-valuetext={`${hour} hours after departure`} />
+              aria-valuetext={`${hour.toFixed(1)} hours after departure`} />
             <div className="mt-1 flex justify-between text-[11px] text-ink-soft tabular">
               {[0, 6, 12, 18, 24, 30, 36, 42, 48].map((h) => <span key={h}>+{h}h</span>)}
             </div>
           </div>
           <div className="w-[170px] text-right">
-            <div className="font-display text-lg font-extrabold tabular">+{hour} h</div>
+            <div className="font-display text-lg font-extrabold tabular">+{hourText} h</div>
             <div className="text-[12px] text-ink-soft">{snapshot.time ? fmtDateTime(snapshot.time, { weekday: 'short' }) : '—'}</div>
           </div>
         </div>
@@ -163,7 +181,7 @@ export default function WeatherIntel() {
           heat={{ hour, metric, departure: trip.departure_at }} />
         <div className="space-y-4">
           <Card className="p-5">
-            <div className="label">Conditions along Route {routeLetter(route.index)} at +{hour} h</div>
+            <div className="label">Conditions along Route {routeLetter(route.index)} at +{hourText} h</div>
             <p className="mt-1 text-[13px] text-ink-soft">Forecast at every checkpoint location for this hour — not just where the truck is.</p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {[['Max wind', snapshot.maxWind, 'mph', 1], ['Max gust', snapshot.maxGust, 'mph', 1], ['Max rain', snapshot.maxRain, 'in/hr', 2], ['Max snow', snapshot.maxSnow, 'in/hr', 2]].map(([l, v, u, d]) => (
@@ -191,7 +209,7 @@ export default function WeatherIntel() {
             <Truck size={18} className="mt-0.5 shrink-0 text-navy-600" />
             <div>{truckDone
               ? <>The truck is expected to have <b>arrived</b> by this hour.</>
-              : <>The navy truck marker shows where the truck is expected to be at +{hour} h.</>}
+              : <>The navy truck marker shows where the truck is expected to be at +{hourText} h.</>}
               <div className="mt-1 text-ink-soft">Series covers {Math.max(0, seriesLength - 1)} hours from departure, limited by the forecast horizon.</div>
             </div>
           </Card>
